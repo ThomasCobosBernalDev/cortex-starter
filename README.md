@@ -76,6 +76,12 @@ Set up my Cortex. Follow https://raw.githubusercontent.com/ThomasCobosBernalDev/
 
 Claude does the rest with you, one click at a time, and gives you one line to paste on your Windows computer for the AI team. Phone alerts, widgets, daily checks and more are in [`EXTRAS.md`](EXTRAS.md).
 
+## On your iPhone
+
+![The Cortex widget in three sizes, with sample numbers](docs/widget.jpg)
+
+The same numbers as a widget on your Home Screen or Lock Screen. The files are ready, and the [steps are here](EXTRAS.md#4-the-cortex-widget-on-your-iphone).
+
 ## Or set it up by hand (about 15 minutes, no coding)
 
 Tap **Set up** in the bar at the bottom of the dashboard. It walks you through every click. In short:
@@ -139,6 +145,7 @@ ChatGPT Go: OpenAI's pricing page lists Codex for Go in the desktop app only, wh
 - `setup.sql`: the database setup. Safe to run again; it never deletes data.
 - `supabase/functions/cortex-mcp/index.ts`: the AI plugins add-on (one MCP address per AI, read only or read plus its own inbox).
 - `supabase/functions/cortex-capture/index.ts`: the phone capture add-on (a private key in the address; notes land in your task list).
+- `widget/`: the iPhone widget. `EXTRAS.md`, number 4, has the steps to put it on your phone.
 - `windows/`: the AI team kit and computer helper for Windows.
 - `helper/cortex-helper.sh`: the same helper for a Mac.
 - `AI_INSTRUCTIONS.md`: the prompt to give your AIs.

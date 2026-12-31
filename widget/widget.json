@@ -1,0 +1,37 @@
+{
+ "name": "Cortex",
+ "prompt": "A widget of my Cortex dashboard with the main things: how much of its limit each AI on my team has used, when it resets, the 5-hour limits, what needs me and jobs in line. It reads my own Cortex through the Supabase connector and changes nothing. Green when an AI is behind an even pace and has room left, yellow when on pace, red when it burns too fast. Horizontal glowing lines. Background like the Space theme of the dashboard: stars with purple and blue clouds.",
+ "look": {
+  "level": 3,
+  "style": "Glow lines",
+  "idea": "How much each AI has left",
+  "hero": "glowing lines, one per limit, colored by pace",
+  "archetype": "chart",
+  "palette": "near-black space, blue and purple clouds, stars, neon green, yellow, red, lavender",
+  "type": "default, 13 to 20"
+ },
+ "hosts": [],
+ "location": false,
+ "settings": [],
+ "connector": {
+  "name": "Supabase",
+  "tools": [
+   "execute_sql"
+  ],
+  "reads": [
+   "execute_sql"
+  ]
+ },
+ "updates": [
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 30
+  },
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 60
+  }
+ ]
+}

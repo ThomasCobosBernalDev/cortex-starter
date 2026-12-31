@@ -80,4 +80,4 @@ If you are running on their computer yourself (the **Code** tab, **Local**), you
 1. Check everything once: the brief answers, the dashboard shows real data, the helper's time moves, each AI that is on passed its test.
 2. Report the setup done: `select mc.report('{"project":"cortex","node":"Setup","state":"done","detail":"Everything is on"}'::jsonb);`
 3. Tell them in a few lines: what works, what doesn't, where to look on the computer and the phone, and the one sentence to start with: "Check my Cortex and do the next jobs."
-4. Offer the extras in `EXTRAS.md`, one at a time. Recommend two at most, starting with **Use Claude on your computer from your phone**.
+4. Offer the extras in `EXTRAS.md`, one at a time. Recommend two at most, starting with **Use Claude on your computer from your phone**. If they have an iPhone, also mention the ready-made widget (`widget/WIDGET.md`).

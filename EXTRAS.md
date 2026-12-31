@@ -24,12 +24,26 @@ Help me turn on Remote Control for all my local Claude Code sessions, so I can s
 When you need me for something important, or a long job finishes or fails, alert my phone once. Connect my Google Calendar if it isn't connected. For an alert, create a calendar event titled "PROJECT: one short sentence" that starts 17 minutes from now, with a pop-up reminder 17 minutes before, no guests, shown as free. No private details in alerts, and none for routine progress. Add this rule to my Claude preferences text and copy it to my clipboard, open the page where I paste it, then send me one test alert.
 ```
 
-## 4. A widget on your phone's home screen
-Paste this into a new chat in the Claude app **on your phone**, because widgets are made there:
+## 4. The Cortex widget on your iPhone
+![The Cortex widget in three sizes, with sample numbers](docs/widget.jpg)
+
+How much of each AI is used, when it resets, what needs you and the jobs in line, on your Home Screen or Lock Screen. You need your Cortex set up first, iOS 26.4 or later and the newest Claude app.
+
+1. On your iPhone, open the **Claude** app, signed in with the account that has your Cortex.
+2. Start a new chat, paste this and send it:
 
 ```
-Make me a home screen widget for my Cortex. Use my Supabase connector, project "cortex", read only. Show how much of each AI on my team is used and when it resets (select mc.ai_status_json();), and how many things are waiting on me (select mc.waiting();). If the connector can't load in a widget, tell me what else is possible.
+Make the Cortex widget for my iPhone. Don't design a new one. Follow https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/widget/WIDGET.md and use its two ready files. Yes, you may read my Supabase project named cortex once with this widget's own query to set it up.
 ```
+
+3. When the widget's card shows, tap it. If it says **Review** or **Allow**, tap that, so it may read your Supabase.
+4. Go to your Home Screen. Hold your finger on an empty spot until the icons shake.
+5. Tap **Edit** at the top left, then **Add Widget**.
+6. Search **Claude**, tap it, swipe to **Widgets**, pick a size and tap **Add Widget**.
+7. Hold your finger on the new widget, tap **Edit Widget** and choose **Cortex**.
+8. If it says **Load**, tap it. If it then says **Tap again**, tap once more.
+
+It may only update when you tap it, because of how Supabase's connector works. On Android, ask Claude in the app for an Android widget with the same numbers. This one is for iPhone and iPad.
 
 ## 5. A daily check, and work that starts by itself
 ```
