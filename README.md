@@ -2,7 +2,7 @@
 
 One dashboard for everything your AI assistants are doing: what is running, what is done, what is waiting on you, how your computers are holding up, and a shared memory any AI can search. It runs as a Claude artifact and reads your own free Supabase database, so your data never leaves your account.
 
-![Cortex overview](docs/overview-dark.png)
+![Cortex overview in the Space look](docs/overview.jpg)
 
 ## What you get
 
@@ -15,7 +15,37 @@ The same dashboard its author runs every day, with demo data until you connect y
 - **AI plugins**: hook ChatGPT, Gemini and local models up to the same memory.
 - **Artifacts**, **Automations**, **Computers**, **Usage**, **Activity**, and **Add a chat** (one paste connects any chat).
 
-![Brain](docs/brain-dark.png)
+Everything in the pictures is made-up sample data in the **Space** look. Pick a look with the palette button at the top.
+
+### The Brain
+
+Every dot is a note, every line is a real connection, and each color is a project.
+
+![Galaxy Globe](docs/brain-globe.jpg)
+
+Seven looks, one tap apart:
+
+| | |
+|---|---|
+| ![Blue Brain](docs/brain-blue.jpg) **Blue Brain** | ![Black Hole](docs/brain-hole.jpg) **Black Hole** |
+| ![DNA](docs/brain-dna.jpg) **DNA** | ![Purple Nebula](docs/brain-nebula.jpg) **Purple Nebula** |
+| ![Topic Bloom](docs/brain-bloom.jpg) **Topic Bloom** | ![X-ray Brain](docs/brain-xray.jpg) **X-ray Brain** |
+
+### See how each project works, step by step
+
+Open a project and its map shows every step, where it branches, what is running right now, and where it needs you.
+
+![Online store map](docs/map-store.jpg)
+
+| | |
+|---|---|
+| ![Cooking channel map](docs/map-video.jpg) | ![Podcast map](docs/map-podcast.jpg) |
+
+### Every project and every AI in one place
+
+| | |
+|---|---|
+| ![Projects](docs/projects.jpg) | ![AI usage](docs/usage.jpg) |
 
 ## Set it up: paste one prompt
 
