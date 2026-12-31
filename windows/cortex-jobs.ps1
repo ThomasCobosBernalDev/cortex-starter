@@ -1,0 +1,107 @@
+# Cortex job runner for Windows: takes jobs from the job line in your own database and starts ChatGPT, DeepSeek or Grok on them,
+# one job per AI at a time. It uses no AI itself, so it goes on while Claude is at its limit or closed.
+# A job that hits a 5-hour limit goes on by itself after the reset. Set up cortex-helper.ps1 first (same address and token).
+# Turn it on:   powershell -ExecutionPolicy Bypass -File cortex-jobs.ps1 -Install
+# Turn it off:  powershell -ExecutionPolicy Bypass -File cortex-jobs.ps1 -Uninstall
+# Works with the PowerShell that comes with Windows (5.1). Keep this file plain ASCII.
+param([switch]$Install, [switch]$Uninstall, [switch]$Once)
+$ErrorActionPreference = 'Stop'
+$dir = Join-Path $env:USERPROFILE 'Cortex'
+$me = Join-Path $dir 'cortex-jobs.ps1'
+$ask = Join-Path $dir 'ask-ai.ps1'
+$tmp = Join-Path $dir 'job-runner'
+$log = Join-Path $dir 'job-runner-log.txt'
+$task = 'Cortex job runner'
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+
+if ($Uninstall) {
+  Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+  Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
+  Write-Output 'The job runner is off.'; exit 0
+}
+$c = Get-Content -LiteralPath (Join-Path $dir 'helper.json') -Raw | ConvertFrom-Json
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+function Ask-Cortex([string]$action, $body) {
+  $b = [Text.Encoding]::UTF8.GetBytes((@{ token = $c.token; action = $action; body = $body } | ConvertTo-Json -Depth 8 -Compress))
+  return Invoke-RestMethod -Method Post -Uri "$($c.url)/rest/v1/rpc/cortex_jobs" -Headers @{ apikey = $c.key } -ContentType 'application/json' -Body $b -TimeoutSec 30
+}
+if ($Install) {
+  if ($PSCommandPath -ne $me) { Copy-Item -LiteralPath $PSCommandPath -Destination $me -Force }
+  if (-not (Test-Path -LiteralPath $ask)) { Write-Output "ask-ai.ps1 has to be in $dir first."; exit 2 }
+  $r = Ask-Cortex 'hello' @{}
+  if (-not $r.ok) { Write-Output "Cortex said no: $($r.error)"; exit 1 }
+  $act = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$me`""
+  # It keeps running. The five minutes only start it again if it ever stopped.
+  $trg = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
+  $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+  Register-ScheduledTask -TaskName $task -Action $act -Trigger $trg -Settings $set -Force | Out-Null
+  Start-ScheduledTask -TaskName $task
+  Write-Output 'The job runner is on. It asks for jobs every 45 seconds while this computer is awake.'; exit 0
+}
+
+# Only one runner at a time.
+$own = $false; $mutex = New-Object Threading.Mutex($true, 'CortexJobRunner', [ref]$own)
+if (-not $own) { exit 0 }
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+function Log([string]$m) {
+  if ((Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).Length -gt 1MB) { Move-Item -LiteralPath $log -Destination "$log.old" -Force }
+  Add-Content -LiteralPath $log -Value ((Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + '  ' + $m) -Encoding UTF8
+}
+function Installed([string]$n) {
+  if (Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $env:OS -ne 'Windows_NT' -or $_.Source -match '\.(exe|cmd)$' }) { return $true }
+  return $false
+}
+# Files may only come from the folders you listed in projects.json, or from earlier jobs.
+function File-Problem([string[]]$list) {
+  $ok = @((Join-Path $dir 'AI Jobs')); $mf = Join-Path $dir 'projects.json'
+  if (Test-Path -LiteralPath $mf) { $ok += @((Get-Content -LiteralPath $mf -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $_.Name }) }
+  foreach ($f in $list) {
+    if ($f -match '\|') { return "bad file name: $f" }
+    try { $full = [IO.Path]::GetFullPath($f) } catch { return "bad file name: $f" }
+    $in = $false
+    foreach ($o in $ok) { if ($full.StartsWith([IO.Path]::GetFullPath($o).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { $in = $true } }
+    if (-not $in) { return "this file is not in a folder listed in projects.json: $f" }
+  }
+}
+$shell = (Get-Process -Id $PID).Path
+$running = @{}; $waiting = New-Object Collections.ArrayList
+Log 'started'
+while ($true) {
+  try {
+    # New programs are found without a restart.
+    if ($env:OS -eq 'Windows_NT') { $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:APPDATA\npm;$env:USERPROFILE\.local\bin" }
+    foreach ($id in @($running.Keys)) {
+      $j = $running[$id]
+      if (-not $j.p.HasExited) { continue }
+      if (Test-Path -LiteralPath $j.result) { $o = [IO.File]::ReadAllText($j.result) | ConvertFrom-Json }
+      else { $o = New-Object PSObject -Property @{ state = 'failed'; result = ''; note = 'ask-ai.ps1 ended without a result' } }
+      $o | Add-Member -NotePropertyName id -NotePropertyValue ([long]$id) -Force
+      [void]$waiting.Add($o); $running.Remove($id); Log "$($j.name): $($o.state)"
+    }
+    # A result that can't be sent (no internet) stays here and is sent again.
+    foreach ($o in @($waiting)) { $null = Ask-Cortex 'finish' $o; $waiting.Remove($o) }
+    $have = @(); if (Installed 'codex') { $have += 'chatgpt' }; if (Installed 'opencode') { $have += 'deepseek' }; if (Installed 'grok') { $have += 'grok' }
+    $r = Ask-Cortex 'next' @{ running = @($running.Keys | ForEach-Object { [long]$_ }); have = $have }
+    if (-not $r.ok) { Log "Cortex said no: $($r.error)" }
+    foreach ($j in @($r.jobs)) {
+      if (-not $j) { continue }
+      $base = Join-Path $tmp ([string][long]$j.id)
+      $files = @($j.files | Where-Object { $_ } | ForEach-Object { [string]$_ }); $bad = File-Problem $files
+      if ($bad) { [void]$waiting.Add((New-Object PSObject -Property @{ id = [long]$j.id; state = 'failed'; result = ''; note = "Not started: $bad" })); Log "$($j.job): $bad"; continue }
+      $text = [string]$j.prompt; $again = [bool]$j.resume
+      if ($again -and -not (Test-Path -LiteralPath (Join-Path $dir "AI Jobs/$($j.project)/$($j.job)/session-$($j.ai).txt"))) { $again = $false }
+      if ($again) { $text = "Go on with job $($j.job) where you stopped. First look at what you already saved and do not redo it. The job:`n`n$text" }
+      [IO.File]::WriteAllText("$base.txt", $text, $utf8)
+      $s = @{ ai = $j.ai; project = $j.project; job = $j.job; promptFile = "$base.txt"; dont = $j.dont; files = ($files -join '|'); minutes = [int]$j.max_minutes; continue = $again }
+      [IO.File]::WriteAllText("$base.json", ($s | ConvertTo-Json -Compress), $utf8)
+      if (Test-Path -LiteralPath "$base-result.json") { Remove-Item -LiteralPath "$base-result.json" }
+      $p = Start-Process -FilePath $shell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$ask`" -Spec `"$base.json`" -ResultFile `"$base-result.json`"" -RedirectStandardOutput "$base-out.txt" -RedirectStandardError "$base-err.txt" -PassThru -NoNewWindow
+      $null = $p.Handle
+      $running[[string][long]$j.id] = @{ p = $p; result = "$base-result.json"; name = "$($j.project) $($j.job) ($($j.ai))" }
+      Log "$($j.project) $($j.job) ($($j.ai)): started"
+    }
+  } catch { Log "problem: $($_.Exception.Message)" }
+  if ($Once -and $running.Count -eq 0 -and $waiting.Count -eq 0) { break }
+  if ($Once) { Start-Sleep -Seconds 1 } else { Start-Sleep -Seconds 45 }
+}
+$mutex.ReleaseMutex()

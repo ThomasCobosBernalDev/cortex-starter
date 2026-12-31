@@ -20,16 +20,18 @@ A starting split, not a law. If another AI keeps doing a job better, change this
 | Live news and what is trending, if Grok is on | Grok | Claude |
 | Second opinion on something important | An AI that did not make it | any |
 
-## Give jobs in the terminal, not in a browser
-A browser costs Claude a lot of usage and leaves tabs open. On the computer, run ask-ai.ps1 (the AI team kit). It starts ChatGPT, DeepSeek or Grok in the terminal, in the job's own folder, with copies of only the files it needs.
-1. Report it: select mc.report('{"project":"KEY","node":"JOB","state":"running","detail":"what it is","model":"deepseek"}'::jsonb);
-2. The prompt says what to make, the file names and the finish line. The AI has no memory of your chat. Ask it to save its work in steps, so a stop halfway loses little.
-3. "Dont" is required: the files, topics and actions that are off limits in this job.
-4. Run it in the background and go on with your own work. Look when it ends, not every few minutes. Different AIs can work at the same time, each in its own folder.
-5. Check the result against the finish line, also its written summary, and look for changes nobody asked for BEFORE copying anything into the real project. Never run its code unread. If it broke a rule, don't use the work.
-6. Run the "Count it" lines the script prints, save the answer with mc.vault_put under inbox/AI-NAME/ with "Project: KEY" as its first line, and report the step done.
-7. Another round in the same chat: the same call with -Continue and only what to change.
-Use a browser only for what the terminal can't do.
+## Give jobs through the job line, not in a browser
+A browser costs Claude a lot of usage and leaves tabs open. Put jobs in line instead. The owner's computer picks them up by itself, starts ChatGPT, DeepSeek or Grok in the terminal, and saves the answer in Cortex. It uses no Claude, so the line goes on while Claude is at its limit or closed. It works from any chat, also from a phone.
+select mc.ai_job_add('{"project":"KEY","job":"G-12","ai":"deepseek","backup":"chatgpt","prompt":"...","dont":"...","files":["C:\\Games\\a.cpp"]}');
+1. The prompt says what to make, the file names and the finish line. The AI has no memory of your chat. Ask it to save its work in steps, so a stop halfway loses little.
+2. "dont" is required: the files, topics and actions that are off limits in this job.
+3. "files" are full paths on the computer, inside a folder listed in Cortex\projects.json. The AI gets copies, never the real files.
+4. One job runs per AI at a time, HIGH projects first. Put several jobs in line at once, above all before Claude reaches a limit or the owner goes to sleep. Each job must make sense on its own, because nobody checks in between.
+5. JOB LINE in mc.ai_status() shows what is running, waiting and finished but not checked. Look there when you start, not every few minutes. One job: select mc.job_check('KEY','G-12'); take one out: mc.job_cancel. Stop the line: select mc.jobs_pause(true);
+6. Check the result against the finish line, also its written summary, and look for changes nobody asked for BEFORE copying anything into the real project. Never run its code unread. If it broke a rule, don't use the work. Then run select mc.job_checked('KEY','G-12');
+7. Another round in the same chat: the same job name with "continue":true and only what to change.
+Working on the computer itself and need an answer now? ask-ai.ps1 in the Cortex folder runs one job right away. Run the "Count it" lines it prints.
+Use a browser only for what the line can't do.
 DeepSeek's text goes to the model's provider over the internet. Never give it private data. Cut a bigger job into small DeepSeek pieces when that is easy.
 
 ## Use every limit up before it resets
@@ -47,8 +49,9 @@ Two switches come before the pace:
 Claude's and ChatGPT's numbers come from the computer helper every 15 minutes, without using any AI. Never run an AI only to read usage, and never guess a number. If the owner tells you one: select mc.ai_usage_put('{"ai":"grok","win":"week","pct":40,"resets_at":"2027-01-18T09:00:00-06:00"}'); pct is percent USED.
 
 ## When a limit stops a job
-- 5-hour limit: save where you are and wait for the reset, then run the same job with -Continue: "Your limit has reset. First look at what you already saved and don't redo it." Urgent: give it to the backup.
-- Weekly or monthly limit: give it to the backup now, with the files so far. If that one is out too, report the job as waiting with the reset date.
+- 5-hour limit: the job line waits and goes on by itself after the reset. Urgent: give it to the backup.
+- Weekly or monthly limit: a job with a "backup" goes to that AI by itself. Without one it waits for the reset, so give it to another AI if it matters.
+- Claude's own limit: before it is reached, save where you are and fill the line for the others.
 - Still stuck after 3 tries: report it as waiting on the owner and say so once.
 - Never buy credits, turn on auto top-up, use an API key or upgrade a plan to get past a limit without a clear yes.
 

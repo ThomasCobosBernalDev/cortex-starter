@@ -3,7 +3,7 @@
 Everything else a full Cortex can do. Paste a prompt into the **Code** tab of the Claude desktop app, in your Cortex folder, and Claude sets it up with you. Start with the first two.
 
 ## Already in the starter
-Overview, Brain (galaxy, seven looks, tour, time-lapse, Ask button), Projects, project boards, AI usage and pace, project priority, Computers, Automations, Artifacts, Activity, shared memory, and the AI team rules.
+Overview, Brain (galaxy, seven looks, tour, time-lapse, Ask button), Projects, project boards, AI usage and pace, project priority, Computers, Automations, Artifacts, Activity, shared memory, the job line, and the AI team rules.
 
 ## 1. Check your computer from your phone
 Nothing to install. In the Claude app on your phone, open **Artifacts**, tap your **Cortex**, then **Computers**. It needs the computer helper from the setup, and the computer must be on.
@@ -52,9 +52,11 @@ On your Cortex page: **Set up**, step 8, copy the prompt and paste it into a Cla
 ## 9. Save a thought from your phone
 It is part of the same step 8. Then open **Add a chat** on your Cortex page and follow the phone capture card.
 
-## 10. Jobs that run without Claude open
+## 10. The job line
+It is part of the setup: jobs for ChatGPT, DeepSeek and Grok wait in your Cortex, and your computer starts them without using any AI, also while Claude is at its limit. A job stopped by a 5-hour limit goes on after the reset. Ask Claude "what is in the job line?", or say "pause the job line". To turn it off on the computer:
+
 ```
-Build me a small job line for my AI team on this computer: a list in my Cortex that a script reads every minute, without using any AI, and that starts ask-ai.ps1 for each waiting job, high priority projects first, at most two per AI. Jobs stopped by a limit continue after the reset. Every job must have its "Dont" list, and ask-ai.ps1's limits stay as they are. Explain the design in plain words and wait for my OK. Test it with two tiny jobs and give me one command that turns it off.
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Cortex\cortex-jobs.ps1" -Uninstall
 ```
 
 ## 11. Add another AI

@@ -12,6 +12,7 @@ The same dashboard its author runs every day, with demo data until you connect y
 - **Brain**: your notes and projects as a galaxy that links itself up. Seven looks, a camera tour, and an Ask button.
 - **Projects**: each project with its steps, flowchart, notes, live board and history.
 - **AI team**: how much of Claude, ChatGPT, Gemini, Grok and free DeepSeek is used, who is busy, and which project goes first.
+- **Job line**: jobs for the other AIs wait in your Cortex and your computer starts them, also while Claude is at its limit. A job stopped by a 5-hour limit goes on after the reset.
 - **AI plugins**: hook ChatGPT, Gemini and local models up to the same memory.
 - **Artifacts**, **Automations**, **Computers**, **Usage**, **Activity**, and **Add a chat** (one paste connects any chat).
 
@@ -47,18 +48,33 @@ Open a project and its map shows every step, where it branches, what is running 
 |---|---|
 | ![Projects](docs/projects.jpg) | ![AI usage](docs/usage.jpg) |
 
-## Set it up: paste one prompt
+## Set it up: two things to paste
 
-1. Install the [Claude desktop app](https://claude.com/download), sign in, and click the **Code** tab.
-2. Choose **Local**, then open a new folder named **Cortex**.
-3. Paste this and press **Enter**:
+1. Open [claude.ai/projects](https://claude.ai/projects), click **New project**, and name it **Cortex**.
+2. Paste this into the project's **instructions** and save:
 
 ```
-Set up my own Cortex on this computer. Read START_HERE.md in https://github.com/ThomasCobosBernalDev/cortex-starter and follow it from top to bottom.
-Do everything you can yourself. For the parts only I can do, walk me through one click at a time and wait for me. I am not technical.
+This project is where I set up and manage my Cortex: my dashboard, shared memory and AI team. I am not technical.
+
+IF MY CORTEX IS NOT SET UP YET (you have no Supabase connector, there is no Supabase project named cortex, or select mc.brief(); fails):
+Read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md and follow it from top to bottom. Do everything you can yourself. For what only I can do, give me the exact link and one click at a time, put any text to paste in a copy box, and wait for me to say done. If I come back later, look at what is already done and go on from there.
+
+ONCE IT IS SET UP:
+1. Before answering, run select mc.brief(); with the Supabase connector. If finished jobs are waiting to be checked, check them first and tell me in one line each.
+2. You are the manager of my AI team. Read select content from mc.vault_read('ai-team.md', true); and follow it. Split my work into jobs and put them in line with mc.ai_job_add, so they go on while you are at your limit. Check every result before it is used.
+3. When I ask for a change to my Cortex, my priorities or my AI team, do it and tell me in one line.
+4. New features to add are in https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/EXTRAS.md
+5. Report each real step with mc.report and save lasting facts with mc.note.
+6. Ask me before anything that sends, posts, pays, deletes or can't be undone. Never ask me for a password, code or card number.
 ```
 
-Claude follows [`START_HERE.md`](START_HERE.md): it sets up the database, the dashboard, the AI team, the computer helper and your first project, and stops only when it needs a sign-in or a click from you. Phone access, alerts, widgets, daily checks and more are in [`EXTRAS.md`](EXTRAS.md), each with a prompt to paste.
+3. Start a chat in that project and paste this:
+
+```
+Set up my Cortex. Follow https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md from top to bottom, and give me one step at a time.
+```
+
+Claude does the rest with you, one click at a time, and gives you one line to paste on your Windows computer for the AI team. Phone alerts, widgets, daily checks and more are in [`EXTRAS.md`](EXTRAS.md).
 
 ## Or set it up by hand (about 15 minutes, no coding)
 
@@ -70,7 +86,7 @@ Tap **Set up** in the bar at the bottom of the dashboard. It walks you through e
 4. **Add the tables**: in Supabase, open **SQL Editor**, paste [`setup.sql`](setup.sql), click **Run**.
 5. **Point the dashboard at it**: tap **Find my projects** and pick `cortex`.
 6. **Tell your AIs to report**: copy the prompt from the setup guide into your Claude project instructions (also in [`AI_INSTRUCTIONS.md`](AI_INSTRUCTIONS.md)).
-7. **Windows: add the AI team and your computer**: copy the prompt from step 7 into the **Code** tab of the Claude desktop app. Claude installs the kit from [`windows/`](windows), asks before each install, and tests every AI.
+7. **Windows: add the AI team, the job line and your computer**: copy the prompt from step 7 into a Claude chat that has Supabase. Claude gives you one line to paste into PowerShell. It runs [`windows/setup.ps1`](windows/setup.ps1), which asks before each install.
 8. **Optional, AI plugins and phone capture**: paste the prompt from step 8 into a Claude chat with the Supabase connector. Claude deploys [`cortex-mcp`](supabase/functions/cortex-mcp/index.ts) and [`cortex-capture`](supabase/functions/cortex-capture/index.ts) for you. Then each AI gets its own address on the **AI plugins** tab.
 
 ## How it works
@@ -86,7 +102,7 @@ Tap **Set up** in the bar at the bottom of the dashboard. It walks you through e
 ```
 
 - Everything lives in a private `mc` schema with row level security turned on for every table. The setup script does this for you, and nothing in it is exposed through Supabase's public API.
-- The only outside doors are `public.cortex_ping` (computer stats, needs a device token), `public.cortex_mcp` (AI plugins, needs a per-AI key) and `public.cortex_capture` (phone capture, needs your capture key). Only hashes of device and AI keys are stored, and each key can be turned off from the dashboard.
+- The only outside doors are `public.cortex_ping` (computer stats, needs a device token), `public.cortex_jobs` (lets your computer fetch and finish jobs, never add one, needs the same token), `public.cortex_mcp` (AI plugins, needs a per-AI key) and `public.cortex_capture` (phone capture, needs your capture key). Only hashes of device and AI keys are stored, and each key can be turned off from the dashboard.
 - Your copy of the page talks to your database through your own Supabase connector. Nothing is sent to the author.
 - The vault scrubs ID-style numbers, card numbers, passwords, codes and API keys before saving.
 

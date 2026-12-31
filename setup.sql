@@ -1487,6 +1487,169 @@ language sql stable security definer set search_path = '' as $$
     coalesce(E'\nNEXT BIGGER JOBS GO TO: ' || (select string_agg(name, ', then ' order by case mode when 'PUSH' then 1 else 2 end, gap) from p where ai <> 'claude' and mode in ('PUSH','STEADY')), '')
 $$;
 
+-- =====================================================================
+--  Job line: jobs for the other AIs wait here. The job runner on your
+--  computer (cortex-jobs.ps1) starts them, so the work goes on while
+--  Claude is at its limit or closed.
+-- =====================================================================
+create table if not exists mc.ai_jobs (
+  id bigint generated always as identity primary key,
+  project text not null, job text not null, ai text not null, backup text,
+  prompt text not null, dont text not null, files jsonb not null default '[]',
+  state text not null default 'queued' check (state in ('queued','running','done','failed','cancelled')),
+  priority integer not null default 5, max_minutes integer not null default 60, not_before timestamptz not null default now(),
+  resume boolean not null default false, tries integer not null default 0, at_limit boolean not null default false,
+  result text, note text, checked_at timestamptz,
+  created_at timestamptz not null default now(), started_at timestamptz, beat_at timestamptz, finished_at timestamptz
+);
+create index if not exists ai_jobs_state on mc.ai_jobs (state, ai);
+create unique index if not exists ai_jobs_open on mc.ai_jobs (project, job) where state in ('queued','running');
+
+create or replace function mc.when_text(t timestamptz) returns text
+language sql stable set search_path = '' as $$ select to_char(t at time zone mc.tz(), 'Dy Mon DD HH12:MI AM') $$;
+
+-- Give a job. "dont" is required. "files" are full paths on the computer, copied in, never changed.
+-- select mc.ai_job_add('{"project":"my-game","job":"G-01","ai":"deepseek","backup":"chatgpt","prompt":"...","dont":"...","files":["C:\\Games\\a.cpp"]}');
+create or replace function mc.ai_job_add(p jsonb) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v_ai text := mc.ai_of(p->>'ai'); v_b text := mc.ai_of(p->>'backup'); v_pr text := lower(trim(p->>'project')); v_job text := upper(trim(p->>'job')); v_at timestamptz; v_seen timestamptz;
+begin
+  if v_ai is null or v_ai not in ('chatgpt','deepseek','grok') then raise exception 'ai must be chatgpt, deepseek or grok'; end if;
+  if v_b is not null and (v_b = v_ai or v_b not in ('chatgpt','deepseek','grok')) then raise exception 'backup must be another one of chatgpt, deepseek or grok'; end if;
+  if not exists (select 1 from mc.ais a where a.ai = v_ai and a.on_team) then raise exception '% is not on the team. Turn it on with mc.ai_set or use another AI.', v_ai; end if;
+  if coalesce(v_pr, '') !~ '^[a-z0-9][a-z0-9-]{0,40}$' then raise exception 'bad project key'; end if;
+  if coalesce(v_job, '') !~ '^[A-Z0-9][A-Z0-9-]{0,30}$' then raise exception 'job must look like G-12'; end if;
+  if length(coalesce(p->>'prompt','')) not between 10 and 100000 then raise exception 'prompt is missing or too long'; end if;
+  if length(trim(coalesce(p->>'dont',''))) < 15 then raise exception 'Add "dont": what this AI must NOT do or touch in this job. Jobs without it do not start.'; end if;
+  if p ? 'files' and (jsonb_typeof(p->'files') <> 'array' or jsonb_array_length(p->'files') > 40) then raise exception 'files must be a list of at most 40 full paths'; end if;
+  if exists (select 1 from mc.ai_jobs j where j.project = v_pr and j.job = v_job and j.state in ('queued','running')) then return v_job || ' is already in line or running, nothing added'; end if;
+  v_at := coalesce((p->>'not_before')::timestamptz, now());
+  insert into mc.ai_jobs (project, job, ai, backup, prompt, dont, files, priority, max_minutes, not_before, resume)
+  values (v_pr, v_job, v_ai, v_b, p->>'prompt', p->>'dont', coalesce(p->'files','[]'), coalesce((p->>'priority')::int, 5),
+    least(greatest(coalesce((p->>'max_minutes')::int, 60), 5), 240), v_at, coalesce((p->>'continue')::boolean, false));
+  -- an older round of this job counts as looked at
+  update mc.ai_jobs j set checked_at = now() where j.project = v_pr and j.job = v_job and j.state in ('done','failed') and j.checked_at is null;
+  v_seen := (select c.v::timestamptz from mc.config c where c.k = 'jobs_seen');
+  return v_job || ' is in line for ' || v_ai || '. The answer is saved as a note named ' || v_job || ' READY or ' || v_job || ' STUCK.' ||
+    case when v_seen is null then ' WARNING: no computer has asked for jobs yet, so set up the job runner first.'
+         when v_seen < now() - interval '10 minutes' then ' The computer last asked for jobs ' || mc.when_text(v_seen) || ', so it starts when the computer is on again.' else ' It starts within a minute or two.' end;
+end $$;
+
+create or replace function mc.job_check(p_project text, p_job text) returns text
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select j.job || ' (' || j.ai || '): ' || case j.state
+      when 'queued' then 'in line' || case when j.not_before > now() then ' until ' || mc.when_text(j.not_before) else '' end
+      when 'running' then 'running since ' || mc.when_text(j.started_at) || ', stops by itself after ' || j.max_minutes || ' minutes'
+      when 'done' then 'finished ' || mc.when_text(j.finished_at) || case when j.checked_at is null then ', not checked yet' else ', checked' end
+      else j.state end || coalesce('. ' || j.note, '') || case when j.state in ('done','failed') then E'\n\n' || coalesce(j.result, '(no answer)') else '' end
+    from mc.ai_jobs j where j.project = lower(trim(p_project)) and j.job = upper(trim(p_job)) order by j.id desc limit 1), 'No job with that name.')
+$$;
+-- After checking a finished job, take it off the "not checked" list.
+create or replace function mc.job_checked(p_project text, p_job text) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  update mc.ai_jobs j set checked_at = now() where j.project = lower(trim(p_project)) and j.job = upper(trim(p_job)) and j.state in ('done','failed') and j.checked_at is null;
+  if not found then return 'nothing to mark'; end if;
+  perform mc.report(jsonb_build_object('project', p_project, 'node', p_job, 'state', 'done', 'detail', 'Checked'));
+  return 'marked as checked';
+end $$;
+create or replace function mc.job_cancel(p_project text, p_job text) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  update mc.ai_jobs j set state = 'cancelled', finished_at = now(), note = 'taken out of the line' where j.project = lower(trim(p_project)) and j.job = upper(trim(p_job)) and j.state = 'queued';
+  return case when found then 'taken out of the line' else 'not in line (a running job stops by itself at its time limit)' end;
+end $$;
+-- Stop or start the whole line: select mc.jobs_pause(true);
+create or replace function mc.jobs_pause(p_on boolean default true) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into mc.config (k, v) values ('jobs_pause', case when p_on then '1' else '0' end) on conflict (k) do update set v = excluded.v;
+  return case when p_on then 'The job line is paused. Running jobs end first.' else 'The job line is on.' end;
+end $$;
+
+create or replace function mc.jobs_text() returns text
+language sql stable security definer set search_path = '' as $$
+  select 'JOB LINE: ' || case when (select c.v from mc.config c where c.k = 'jobs_pause') = '1' then 'PAUSED. ' else '' end ||
+    case when s.seen is null then 'the job runner is not set up on a computer yet. ' when s.seen < now() - interval '10 minutes' then 'the computer is off or asleep (last seen ' || mc.when_text(s.seen) || '), jobs wait for it. ' else '' end ||
+    'Running: ' || coalesce((select string_agg(j.project || ' ' || j.job || ' (' || j.ai || ')', ', ' order by j.id) from mc.ai_jobs j where j.state = 'running'), 'none') ||
+    '. In line: ' || coalesce((select string_agg(j.project || ' ' || j.job || ' (' || j.ai || case when j.not_before > now() then ', ' || mc.when_text(j.not_before) else '' end || ')', ', ' order by j.id) from mc.ai_jobs j where j.state = 'queued'), 'none') ||
+    '. Finished, NOT CHECKED YET: ' || coalesce((select string_agg(j.project || ' ' || j.job || case when j.state = 'failed' then ' STUCK' else '' end, ', ' order by j.id) from mc.ai_jobs j where j.state in ('done','failed') and j.checked_at is null), 'none') || '.'
+  from (select (select c.v::timestamptz from mc.config c where c.k = 'jobs_seen') seen) s
+$$;
+
+-- Your computer makes its own secret and shows only this fingerprint of it, so no secret goes through a chat.
+create or replace function mc.device_pair(p_code text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare h text := substring(lower(p_code) from '\m[0-9a-f]{64}\M');
+begin
+  if h is null then raise exception 'That is not a pairing code. It has 64 letters and numbers.'; end if;
+  insert into mc.config (k, v) values ('device_token_hash', h) on conflict (k) do update set v = excluded.v;
+  return 'Paired. The computer goes on by itself.';
+end $$;
+
+-- The door for the job runner. It needs the device token. It can only fetch and finish jobs, never add one.
+create or replace function public.cortex_jobs(token text, action text, body jsonb default '{}'::jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare h text := (select c.v from mc.config c where c.k = 'device_token_hash'); j mc.ai_jobs; out jsonb; v_at timestamptz; v_state text; v_run bigint[]; v_name text; x jsonb;
+begin
+  if coalesce(h, '') = '' or token is null or encode(sha256(convert_to(token, 'UTF8')), 'hex') <> h then return jsonb_build_object('ok', false, 'error', 'bad token'); end if;
+  if length(body::text) > 400000 then return jsonb_build_object('ok', false, 'error', 'too big'); end if;
+  if action = 'hello' then return jsonb_build_object('ok', true); end if;
+  if action = 'next' then
+    insert into mc.config (k, v) values ('jobs_seen', now()::text) on conflict (k) do update set v = excluded.v;
+    select coalesce(array_agg(e::bigint), '{}') into v_run from jsonb_array_elements_text(coalesce(body->'running', '[]')) e;
+    update mc.ai_jobs q set beat_at = now() where q.state = 'running' and q.id = any(v_run);
+    -- the computer was restarted in the middle of a job: back in line, three times at most
+    update mc.ai_jobs q set state = case when q.tries >= 3 then 'failed' else 'queued' end, finished_at = case when q.tries >= 3 then now() end, note = 'the computer lost this job (restart?)'
+      where q.state = 'running' and q.beat_at < now() - interval '5 minutes';
+    -- a limit that was reset early lets the waiting jobs go on
+    update mc.ai_jobs q set not_before = now() where q.state = 'queued' and q.at_limit and q.not_before > now()
+      and exists (select 1 from mc.ai_usage u where u.ai = q.ai and u.updated_at > q.beat_at + interval '10 minutes' and u.updated_at > now() - interval '30 minutes')
+      and not exists (select 1 from mc.ai_usage u where u.ai = q.ai and u.pct >= 90 and coalesce(u.resets_at, now()) >= now());
+    if (select c.v from mc.config c where c.k = 'jobs_pause') = '1' then return jsonb_build_object('ok', true, 'jobs', '[]'::jsonb); end if;
+    with pick as (
+      select (select q.id from mc.ai_jobs q left join mc.projects p on p.key = q.project where q.ai = a.ai and q.state = 'queued' and q.not_before <= now()
+              order by case p.priority when 'high' then 1 when 'normal' then 2 else 3 end, q.priority, q.id limit 1) id
+      from mc.ais a where a.on_team and coalesce(body->'have', '[]') ? a.ai
+        and not exists (select 1 from mc.ai_jobs r where r.ai = a.ai and r.state = 'running')
+        and not exists (select 1 from mc.ai_usage u where u.ai = a.ai and u.pct >= 99 and u.resets_at > now())),
+    up as (update mc.ai_jobs q set state = 'running', started_at = now(), beat_at = now(), tries = q.tries + 1, at_limit = false, note = null from pick where q.id = pick.id and q.state = 'queued' returning q.*)
+    select coalesce(jsonb_agg(jsonb_build_object('id', up.id, 'ai', up.ai, 'project', up.project, 'job', up.job, 'prompt', up.prompt, 'dont', up.dont, 'files', up.files, 'max_minutes', up.max_minutes, 'resume', up.resume)), '[]') into out from up;
+    for x in select * from jsonb_array_elements(out) loop
+      perform mc.report(jsonb_build_object('project', x->>'project', 'node', x->>'job', 'state', 'running', 'detail', left(split_part(x->>'prompt', E'\n', 1), 140), 'model', x->>'ai', 'via', 'script', 'ttl', (x->>'max_minutes')::int + 10));
+    end loop;
+    return jsonb_build_object('ok', true, 'jobs', out);
+  elsif action = 'finish' then
+    select * into j from mc.ai_jobs q where q.id = (body->>'id')::bigint and q.state = 'running' for update;
+    if j.id is null then return jsonb_build_object('ok', false, 'error', 'not running'); end if;
+    for x in select * from jsonb_array_elements(coalesce(body->'usage', '[]')) loop begin perform mc.ai_usage_put(x || jsonb_build_object('ai', j.ai, 'source', 'job')); exception when others then null; end; end loop;
+    if body ? 'tokens' then begin perform mc.ai_tokens_add(body->'tokens' || jsonb_build_object('ai', j.ai, 'project', j.project)); exception when others then null; end; end if;
+    v_state := body->>'state';
+    if v_state = 'limit' and j.tries < 10 then
+      v_at := coalesce((select max(u.resets_at) from mc.ai_usage u where u.ai = j.ai and u.pct >= 95 and u.resets_at > now()), now() + case when j.ai = 'deepseek' then interval '3 hours' else interval '1 hour' end) + interval '2 minutes';
+      if v_at > now() + interval '12 hours' and j.backup is not null and exists (select 1 from mc.ais a where a.ai = j.backup and a.on_team) then
+        update mc.ai_jobs q set state = 'queued', ai = j.backup, backup = null, resume = false, not_before = now(), note = j.ai || ' is out until ' || mc.when_text(v_at) || ', so ' || j.backup || ' got it' where q.id = j.id;
+      else
+        update mc.ai_jobs q set state = 'queued', not_before = v_at, at_limit = true, beat_at = now(), resume = coalesce((body->>'session')::boolean, false), note = 'stopped at a limit, goes on by itself ' || mc.when_text(v_at) where q.id = j.id;
+      end if;
+      perform mc.report(jsonb_build_object('project', j.project, 'node', j.job, 'state', 'scheduled', 'detail', (select q.note from mc.ai_jobs q where q.id = j.id), 'model', j.ai, 'via', 'script', 'ttl', 1440));
+      return jsonb_build_object('ok', true, 'again_at', v_at);
+    end if;
+    v_state := case when v_state = 'done' then 'done' else 'failed' end;
+    v_name := j.job || case when v_state = 'done' then ' READY' else ' STUCK' end;
+    update mc.ai_jobs q set state = v_state, finished_at = now(), result = left(body->>'result', 200000), note = left(body->>'note', 800) where q.id = j.id;
+    perform mc.vault_put(jsonb_build_object('path', 'inbox/' || j.ai || '/' || to_char(now() at time zone mc.tz(), 'YYYY-MM-DD-HH24MISS') || '-' || lower(j.job) || case when v_state = 'done' then '-ready.md' else '-stuck.md' end,
+      'title', v_name, 'shelf', 'open', 'source', 'ai:' || j.ai, 'content', 'Project: ' || j.project || E'\nFrom: ' || j.ai || E', from the job line. Not checked yet.' || coalesce(E'\nNote: ' || nullif(body->>'note', ''), '') || E'\n\n' || left(coalesce(body->>'result', '(no answer)'), 60000)));
+    perform mc.report(jsonb_build_object('project', j.project, 'node', j.job, 'state', case when v_state = 'done' then 'done' else 'waiting' end, 'waiting_on', case when v_state = 'done' then null else 'claude' end, 'detail', case when v_state = 'done' then 'Finished, not checked yet' else 'Stuck, Claude has to look' end, 'model', j.ai, 'via', 'script'));
+    return jsonb_build_object('ok', true);
+  end if;
+  return jsonb_build_object('ok', false, 'error', 'unknown action');
+end $$;
+revoke all on function public.cortex_jobs(text, text, jsonb) from public;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then execute 'grant execute on function public.cortex_jobs(text, text, jsonb) to anon'; end if;
+end $$;
+
 -- The plain-text answer to "who can take a job right now?"
 create or replace function mc.ai_status() returns text
 language sql stable security definer set search_path = '' as $$
@@ -1501,6 +1664,7 @@ language sql stable security definer set search_path = '' as $$
             || case when (l->>'old')::boolean then ' (old reading)' else '' end end end, '; ') from jsonb_array_elements(e->'limits') l), '') ||
     '. Busy with: ' || coalesce((select string_agg((b->>'project') || ' (' || (b->>'job') || ')', '; ') from jsonb_array_elements(e->'busy') b), 'nothing'), E'\n'), '')
   || E'\n' || mc.ai_pace_text()
+  || E'\n' || mc.jobs_text()
   || E'\nRules for handing out jobs: select content from mc.vault_read(''ai-team.md'', true);'
   from jsonb_array_elements(mc.ai_status_json()) e
 $$;
@@ -1691,16 +1855,18 @@ A starting split, not a law. If another AI keeps doing a job better, change this
 | Live news and what is trending, if Grok is on | Grok | Claude |
 | Second opinion on something important | An AI that did not make it | any |
 
-## Give jobs in the terminal, not in a browser
-A browser costs Claude a lot of usage and leaves tabs open. On the computer, run ask-ai.ps1 (the AI team kit). It starts ChatGPT, DeepSeek or Grok in the terminal, in the job's own folder, with copies of only the files it needs.
-1. Report it: select mc.report('{"project":"KEY","node":"JOB","state":"running","detail":"what it is","model":"deepseek"}'::jsonb);
-2. The prompt says what to make, the file names and the finish line. The AI has no memory of your chat. Ask it to save its work in steps, so a stop halfway loses little.
-3. "Dont" is required: the files, topics and actions that are off limits in this job.
-4. Run it in the background and go on with your own work. Look when it ends, not every few minutes. Different AIs can work at the same time, each in its own folder.
-5. Check the result against the finish line, also its written summary, and look for changes nobody asked for BEFORE copying anything into the real project. Never run its code unread. If it broke a rule, don't use the work.
-6. Run the "Count it" lines the script prints, save the answer with mc.vault_put under inbox/AI-NAME/ with "Project: KEY" as its first line, and report the step done.
-7. Another round in the same chat: the same call with -Continue and only what to change.
-Use a browser only for what the terminal can't do.
+## Give jobs through the job line, not in a browser
+A browser costs Claude a lot of usage and leaves tabs open. Put jobs in line instead. The owner's computer picks them up by itself, starts ChatGPT, DeepSeek or Grok in the terminal, and saves the answer in Cortex. It uses no Claude, so the line goes on while Claude is at its limit or closed. It works from any chat, also from a phone.
+select mc.ai_job_add('{"project":"KEY","job":"G-12","ai":"deepseek","backup":"chatgpt","prompt":"...","dont":"...","files":["C:\\Games\\a.cpp"]}');
+1. The prompt says what to make, the file names and the finish line. The AI has no memory of your chat. Ask it to save its work in steps, so a stop halfway loses little.
+2. "dont" is required: the files, topics and actions that are off limits in this job.
+3. "files" are full paths on the computer, inside a folder listed in Cortex\projects.json. The AI gets copies, never the real files.
+4. One job runs per AI at a time, HIGH projects first. Put several jobs in line at once, above all before Claude reaches a limit or the owner goes to sleep. Each job must make sense on its own, because nobody checks in between.
+5. JOB LINE in mc.ai_status() shows what is running, waiting and finished but not checked. Look there when you start, not every few minutes. One job: select mc.job_check('KEY','G-12'); take one out: mc.job_cancel. Stop the line: select mc.jobs_pause(true);
+6. Check the result against the finish line, also its written summary, and look for changes nobody asked for BEFORE copying anything into the real project. Never run its code unread. If it broke a rule, don't use the work. Then run select mc.job_checked('KEY','G-12');
+7. Another round in the same chat: the same job name with "continue":true and only what to change.
+Working on the computer itself and need an answer now? ask-ai.ps1 in the Cortex folder runs one job right away. Run the "Count it" lines it prints.
+Use a browser only for what the line can't do.
 DeepSeek's text goes to the model's provider over the internet. Never give it private data. Cut a bigger job into small DeepSeek pieces when that is easy.
 
 ## Use every limit up before it resets
@@ -1718,8 +1884,9 @@ Two switches come before the pace:
 Claude's and ChatGPT's numbers come from the computer helper every 15 minutes, without using any AI. Never run an AI only to read usage, and never guess a number. If the owner tells you one: select mc.ai_usage_put('{"ai":"grok","win":"week","pct":40,"resets_at":"2027-01-18T09:00:00-06:00"}'); pct is percent USED.
 
 ## When a limit stops a job
-- 5-hour limit: save where you are and wait for the reset, then run the same job with -Continue: "Your limit has reset. First look at what you already saved and don't redo it." Urgent: give it to the backup.
-- Weekly or monthly limit: give it to the backup now, with the files so far. If that one is out too, report the job as waiting with the reset date.
+- 5-hour limit: the job line waits and goes on by itself after the reset. Urgent: give it to the backup.
+- Weekly or monthly limit: a job with a "backup" goes to that AI by itself. Without one it waits for the reset, so give it to another AI if it matters.
+- Claude's own limit: before it is reached, save where you are and fill the line for the others.
 - Still stuck after 3 tries: report it as waiting on the owner and say so once.
 - Never buy credits, turn on auto top-up, use an API key or upgrade a plan to get past a limit without a clear yes.
 

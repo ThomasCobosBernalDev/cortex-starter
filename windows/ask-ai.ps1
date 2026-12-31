@@ -6,26 +6,46 @@
 #
 # Works with the PowerShell that comes with Windows (5.1). Keep this file plain ASCII.
 param(
-  [Parameter(Mandatory=$true)][ValidateSet('chatgpt','deepseek','grok')][string]$Ai,
-  [Parameter(Mandatory=$true)][ValidatePattern('^[a-z0-9][a-z0-9-]{0,40}$')][string]$Project,
-  [Parameter(Mandatory=$true)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9-]{0,30}$')][string]$Job,
-  [Parameter(Mandatory=$true)][string]$PromptFile,
-  [Parameter(Mandatory=$true)][string]$Dont,
+  [string]$Ai = '',
+  [string]$Project = '',
+  [string]$Job = '',
+  [string]$PromptFile = '',
+  [string]$Dont = '',
   [string]$Files = '',
   [ValidateRange(1,240)][int]$MaxMinutes = 30,
   [switch]$Continue,
-  [string]$Root = ''
+  [string]$Root = '',
+  [string]$Spec = '',
+  [string]$ResultFile = ''
 )
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-function Stop-Job([string]$m) { Write-Output "NOT STARTED: $m"; exit 2 }
+function Stop-Job([string]$m) {
+  Write-Output "NOT STARTED: $m"
+  if ($ResultFile) { [IO.File]::WriteAllText($ResultFile, (@{ state = 'failed'; note = "Not started: $m"; result = ''; session = $false } | ConvertTo-Json -Compress), $utf8) }
+  exit 2
+}
 
+# The job runner hands everything over in one file, so nothing has to be quoted.
+if ($Spec) {
+  $o = [IO.File]::ReadAllText($Spec) | ConvertFrom-Json
+  $Ai = [string]$o.ai; $Project = [string]$o.project; $Job = [string]$o.job; $PromptFile = [string]$o.promptFile; $Dont = [string]$o.dont
+  $Files = [string]$o.files; $MaxMinutes = [math]::Max(1, [math]::Min(240, [int]$o.minutes)); $Continue = [bool]$o.continue
+}
+if ('chatgpt', 'deepseek', 'grok' -cnotcontains $Ai) { Stop-Job 'Ai must be chatgpt, deepseek or grok.' }
+if ($Project -cnotmatch '^[a-z0-9][a-z0-9-]{0,40}$') { Stop-Job 'Project must be a short key like f1-game.' }
+if ($Job -notmatch '^[A-Za-z0-9][A-Za-z0-9-]{0,30}$') { Stop-Job 'Job must look like F1-01.' }
+if (-not $PromptFile) { Stop-Job 'PromptFile is missing.' }
 if ($Dont.Trim().Length -lt 15) { Stop-Job 'Write in -Dont what is off limits in this job (at least a short sentence).' }
 if (-not (Test-Path -LiteralPath $PromptFile)) { Stop-Job "Prompt file not found: $PromptFile" }
 if (-not $Root) { $Root = Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Cortex\AI Jobs' }
 $jobDir = Join-Path (Join-Path $Root $Project) $Job.ToUpper()
 $busy = Join-Path $jobDir 'RUNNING'
-if ((Test-Path -LiteralPath $busy) -and ((Get-Item -LiteralPath $busy).LastWriteTime -gt (Get-Date).AddMinutes(-245))) { Stop-Job "$Job is already running. If the computer was restarted, delete the file $busy" }
+if (Test-Path -LiteralPath $busy) {
+  $old = 0; $null = [int]::TryParse(([IO.File]::ReadAllText($busy)).Trim(), [ref]$old)
+  $was = $null; if ($old -gt 0) { $was = Get-Process -Id $old -ErrorAction SilentlyContinue }
+  if ($was -and $was.ProcessName -match '^(powershell|pwsh)' -and $old -ne $PID) { Stop-Job "$Job is already running." }
+}
 foreach ($d in @($jobDir, (Join-Path $jobDir 'input'), (Join-Path $jobDir 'out'))) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
 
 # Copies only, and never files that look private.
@@ -96,7 +116,7 @@ if ($Ai -eq 'chatgpt') {
   if ($session) { $a += " -r $session" }
 }
 
-[IO.File]::WriteAllText($busy, (Get-Date).ToString('s'), $utf8)
+[IO.File]::WriteAllText($busy, [string]$PID, $utf8)
 $start = Get-Date; $timedOut = $false; $code = -1
 try {
   $p = Start-Process -FilePath $cmd.Source -ArgumentList $a -WorkingDirectory $jobDir -RedirectStandardInput $promptPath -RedirectStandardOutput $log -RedirectStandardError $err -PassThru -NoNewWindow
@@ -111,7 +131,7 @@ try {
 }
 
 # Read the log: chat id, answer text and tokens.
-$in = 0; $outT = 0; $cached = 0; $msgs = 0; $text = New-Object System.Collections.ArrayList; $sid = ''; $problem = ''
+$in = 0; $outT = 0; $cached = 0; $msgs = 0; $usage = @(); $text = New-Object System.Collections.ArrayList; $sid = ''; $problem = ''
 $raw = ''; if (Test-Path -LiteralPath $log) { $raw = [IO.File]::ReadAllText($log) }
 $errText = ''; if (Test-Path -LiteralPath $err) { $errText = [IO.File]::ReadAllText($err) }
 if ($Ai -eq 'grok') { $lines = @($raw) } else { $lines = $raw -split "`r?`n" }
@@ -168,11 +188,29 @@ if ($Ai -eq 'chatgpt') {
             if ($m -le 0) { continue } elseif ($m -le 600) { $win = '5h' } elseif ($m -le 11000) { $win = 'week' } else { $win = 'month' }
             $pct = [math]::Min(100, [math]::Round([double]$w.used_percent)); if ($limit -and -not $rl.secondary) { $pct = 100 }
             $r = ''; if ($w.resets_at) { $r = ",""resets_at"":$([long]$w.resets_at)" }
+            $one = @{ win = $win; pct = $pct }; if ($w.resets_at) { $one.resets_at = [long]$w.resets_at }; $usage += $one
             Write-Output "Count it: select mc.ai_usage_put('{""ai"":""chatgpt"",""win"":""$win"",""pct"":$pct$r,""source"":""codex log""}'::jsonb);"
           }
         }
       }
     }
   }
+}
+if ($ResultFile) {
+  # What the job runner sends to Cortex: the answer, plus small text files, so Claude can check the work from any device.
+  $body = ''; if ($hasAnswer) { $body = [IO.File]::ReadAllText($answer) }
+  $body += "`n`nFolder on the computer: $jobDir`n"
+  $room = 90000; $fence = '~~~'
+  foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $jobDir 'out') -Recurse -File | Sort-Object Length | Select-Object -First 60)) {
+    $rel = $f.FullName.Substring((Join-Path $jobDir 'out').Length + 1); $body += "`nMade: out\$rel ($([math]::Ceiling($f.Length / 1KB)) KB)`n"
+    if ($f.Length -gt 0 -and $f.Length -le 30000 -and $f.Length -le $room -and $f.Extension -match '^\.(txt|md|csv|json|ini|cfg|xml|html|css|js|ts|py|ps1|bat|c|cc|cpp|h|hpp|cs|usf|ush|lua|java|sql|ya?ml|toml)$') {
+      $t = [IO.File]::ReadAllText($f.FullName); $room -= $t.Length; $body += "$fence`n$t`n$fence`n"
+    }
+  }
+  $kind = 'failed'; if ($state -like 'READY*') { $kind = 'done' } elseif ($limit) { $kind = 'limit' }
+  $why2 = ''; if ($kind -ne 'done') { $why2 = ($state + ' ' + ($problem + ' ' + $errText).Trim()); if ($why2.Length -gt 700) { $why2 = $why2.Substring(0, 700) } }
+  $r = @{ state = $kind; result = $body; note = $why2; session = [bool](Test-Path -LiteralPath $sessionPath); usage = @($usage) }
+  if ($msgs -gt 0) { $r.tokens = @{ machine = $pc; model = $model; input = $in; output = $outT; cached = $cached; msgs = $msgs } }
+  [IO.File]::WriteAllText($ResultFile, ($r | ConvertTo-Json -Depth 6 -Compress), $utf8)
 }
 if ($state -like 'READY*') { exit 0 } else { exit 1 }
