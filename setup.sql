@@ -579,8 +579,9 @@ $$;
 
 create or replace function mc.vault_search(q text, include_private boolean default false, lim integer default 10)
 returns table(path text, title text, shelf text, snippet text, rank real)
-language sql stable security definer set search_path = '' as $$
+language sql stable security definer set search_path = '' set enable_seqscan = off as $$
   -- Finds first, ranks the newest 300 hits, and only then reads the text of the few it returns. Stays fast with thousands of notes.
+  -- enable_seqscan off: without it a common word makes Postgres read every note in full instead of using the word index.
   with h as materialized (select v.path p, v.updated_at u from mc.vault v where v.fts @@ websearch_to_tsquery('english', q) and (include_private or v.shelf = 'open')),
   nm as materialized (select v.path p, v.updated_at u from mc.vault v where (include_private or v.shelf = 'open') and (v.path ilike '%' || q || '%' or v.title ilike '%' || q || '%')),
   c as (select p from (select p from h order by u desc limit 300) a union select p from (select p from nm order by u desc limit 50) b),
@@ -1843,7 +1844,7 @@ language sql stable security definer set search_path = '' as $$ select jsonb_bui
 
 -- Ask your brain: the notes that fit a question best.
 create or replace function mc.brain_ask(q text) returns jsonb
-language sql stable security definer set search_path = 'mc', 'public' as $$
+language sql stable security definer set search_path = 'mc', 'public' set enable_seqscan = off as $$
  with t as (select string_agg(quote_literal(l), ' | ') s from (select distinct unnest(tsvector_to_array(to_tsvector('english', left(q, 400)))) l) x where length(l) > 1),
  k as (select to_tsquery('simple', s) tq from t where s is not null),
  r as (select v.path, v.title, v.content, v.updated_at, k.tq, ts_rank_cd(v.fts, k.tq, 1) rk from mc.vault v, k where mc.vault_linkable(v.path, v.shelf) and v.fts @@ k.tq order by rk desc limit 9)
