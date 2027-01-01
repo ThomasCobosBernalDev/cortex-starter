@@ -9,7 +9,7 @@
   var NOW = Date.now(), M = 60000, H = 3600000, DAY = 864e5;
   var iso = function(t){ return new Date(t).toISOString(); };
   var sec = function(t){ return Math.floor(t / 1000); };
-  var month = iso(NOW).slice(0, 7);
+  var month = new Date(NOW).getFullYear() + "-" + ("0" + (new Date(NOW).getMonth() + 1)).slice(-2);
 
   var projects = [
     {key:"cortex", name:"Cortex", color:"#4ee597", summary:"This dashboard and the AIs that report to it.", sort:1, home:"Claude app > Projects > Cortex"},
