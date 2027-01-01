@@ -168,7 +168,7 @@ The [widget steps are here](EXTRAS.md#4-the-cortex-widget-on-your-iphone).
 
 **Do I have to use it from a computer?** The setup is easiest on one. After that the phone is enough.
 
-**Does it work on a Mac?** The dashboard and the memory work everywhere. The background job line is for Windows only for now. A Mac can report how it is doing with the [helper](helper/cortex-helper.sh).
+**Does it work on a Mac?** The dashboard and the memory work everywhere. The background job line is for Windows only for now. A Mac shows its processor, memory and storage on your Cortex with the [Mac helper](helper/cortex-helper.sh): your AI gives you one line for it.
 
 **What if I stop using an AI?** Your memory stays. Say "make ChatGPT my main AI" and go on there.
 
@@ -209,7 +209,7 @@ Open the dashboard and tap **Set up** in the bar at the bottom. Pick your main A
 | `select mc.board_put('{"project":"key","title":"...","sections":[...]}'::jsonb);` | Put a custom stats board on a project |
 | `select mc.vault_put('{"path":"folder/name.md","content":"..."}'::jsonb);` | Save shared memory |
 | `select * from mc.vault_search('words', true);` | Search shared memory |
-| `select mc.earn('key', 120, 'source');` | Log earnings for this month |
+| `select mc.earn('key', 120, 'source');` | Set what a source earned this month (the total so far; a new number replaces the old one) |
 | `select mc.main_set('chatgpt');` | Choose your main AI: `claude`, `chatgpt`, `gemini` or `grok` |
 | `select mc.page_pair('CODE', 'My phone');` | Let a browser open your dashboard |
 | `select mc.usage_reading(42);` | Log your weekly Claude usage percent |
@@ -243,7 +243,7 @@ ChatGPT Free and Go: OpenAI's pricing page lists Codex in the desktop app only, 
 
 ## Start over
 
-In the Supabase SQL Editor run `drop schema mc cascade; drop function if exists public.cortex_ping(text, jsonb), public.cortex_mcp(text, text, jsonb), public.cortex_capture(text, text, text), public.cortex_jobs(text, text, jsonb), public.cortex_page(text, text);` then run `setup.sql` again. To remove the Mac helper: `launchctl unload ~/Library/LaunchAgents/com.cortex.helper.plist && rm -rf ~/cortex ~/Library/LaunchAgents/com.cortex.helper.plist`. To remove the Windows helper: `powershell -ExecutionPolicy Bypass -File cortex-helper.ps1 -Uninstall`.
+In the Supabase SQL Editor run `drop schema mc cascade; drop function if exists public.cortex_ping(text, jsonb), public.cortex_mcp(text, text, jsonb), public.cortex_capture(text, text, text), public.cortex_jobs(text, text, jsonb), public.cortex_page(text, text);` then run `setup.sql` again. To remove the Mac helper: `bash ~/Cortex/cortex-helper.sh --uninstall`. To remove the Windows helper: `powershell -ExecutionPolicy Bypass -File cortex-helper.ps1 -Uninstall`.
 
 ## License
 

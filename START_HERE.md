@@ -18,7 +18,7 @@ This works from any chat, best in a project named **Cortex**. You do the databas
 
 - If their message doesn't say which AI is their main one, it is you.
 - If you have no project or saved instructions yet, give them the guide for you: [Claude](https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/start/claude.md), [ChatGPT](https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/start/chatgpt.md), [Gemini](https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/start/gemini.md), [Grok](https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/start/grok.md). If they want to stay where they are, go on here.
-- Ask four things in one message: their first name, what they want to keep track of (anything: work, school, a family, a trip, a hobby), whether the computer is Windows or a Mac, and which AIs they use with the plan names. Free accounts count: Gemini and Grok only need a free account, DeepSeek needs none, and ChatGPT Free or Go is worth trying too. If they don't have a Gemini or Grok account, offer to add one. On a Mac use `helper/cortex-helper.sh` for the computer stats, and say that the AI team kit is for Windows only for now.
+- Ask four things in one message: their first name, what they want to keep track of (anything: work, school, a family, a trip, a hobby), whether the computer is Windows or a Mac, and which AIs they use with the plan names. Free accounts count: Gemini and Grok only need a free account, DeepSeek needs none, and ChatGPT Free or Go is worth trying too. If they don't have a Gemini or Grok account, offer to add one. On a Mac, say now that the background AI team is for Windows only for now; the dashboard, the memory and the computer stats all work.
 - Tell them: about 15 minutes for the dashboard, up to an hour with the computer and the AI team. They can stop any time, and "go on with the setup" continues where they left off. They can also stop after step 3 and have a working Cortex.
 
 ## 1. Connect the database
@@ -74,6 +74,17 @@ This installs the AI team kit, the computer helper and the job runner.
 5. If they get stuck, ask for a screenshot of the window. Pasting the same line again is safe. It starts the job runner fresh with the newest script, and keeps a copy of scripts they or you changed in `Cortex\my-changes`. Look there afterwards and put back only what the new version doesn't already fix.
 
 If you are running on their computer yourself (Claude Code, Codex, Antigravity), you can run the parts of `windows/setup.ps1` for them instead. Ask before each install.
+
+**On a Mac** there is one line too. It installs only the computer helper, which shows processor, memory, storage and battery. It needs no password.
+1. Get the address and the **publishable** key the same way.
+2. Have them open Terminal: press **Command + Space**, type **terminal**, press **Return**. Give them this line with the two values filled in, to paste with **Command + V** and press **Return**:
+   ```
+   curl -fsSL https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/helper/cortex-helper.sh -o /tmp/cortex-helper.sh && bash /tmp/cortex-helper.sh --install https://PROJECT_ID.supabase.co PUBLISHABLE_KEY
+   ```
+3. It copies a pairing code. They paste it here, and you run `select mc.device_pair('THE CODE');` Their window then goes on by itself.
+4. In step 5 do only 1 and 4. Skip the job tests: there is no job runner on a Mac yet, so jobs would stay in line.
+
+**A second computer:** the same line on that computer. Up to five stay paired at the same time.
 
 ## 5. Check the computer and the AIs
 1. `select name, updated_at from mc.machines;` shows the computer. Wait three minutes and check that the time moved.

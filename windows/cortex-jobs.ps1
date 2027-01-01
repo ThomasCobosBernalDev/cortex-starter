@@ -71,7 +71,7 @@ function Installed([string]$n) {
 # Files may only come from the folders you listed in projects.json, or from earlier jobs.
 function File-Problem([string[]]$list) {
   $ok = @((Join-Path $dir 'AI Jobs')); $mf = Join-Path $dir 'projects.json'
-  if (Test-Path -LiteralPath $mf) { $ok += @((Get-Content -LiteralPath $mf -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $_.Name }) }
+  if (Test-Path -LiteralPath $mf) { $ok += @((Get-Content -LiteralPath $mf -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $_.Name }) }
   foreach ($f in $list) {
     if ($f -match '\|') { return "bad file name: $f" }
     try { $full = [IO.Path]::GetFullPath($f) } catch { return "bad file name: $f" }
