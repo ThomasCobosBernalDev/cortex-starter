@@ -1,20 +1,102 @@
-# Cortex starter
+# Cortex
 
-One dashboard for everything your AI assistants are doing: what is running, what is done, what is waiting on you, how your computers are holding up, and a shared memory any AI can search. It runs as a Claude artifact and reads your own free Supabase database, so your data never leaves your account.
+**One place that remembers what you are doing, shows what all your AIs are doing, and lets them share one memory. Free, and yours.**
+
+[**Try the live demo**](https://thomascobosbernaldev.github.io/cortex-starter/) (made-up data, nothing to sign in to) · [**Set it up**](#pick-your-main-ai)
 
 ![Cortex overview in the Space look](docs/overview.jpg)
 
-## What you get
+## What is it?
 
-The same dashboard its author runs every day, with demo data until you connect your own:
+You talk to ChatGPT about one thing, Claude about another, Gemini about a third. None of them knows what the others know, and you keep explaining yourself.
 
-- **Overview**: what needs you, what is waiting on others, what runs next, your computers and AI usage.
-- **Brain**: your notes and projects as a galaxy that links itself up. Seven looks, a camera tour, and an Ask button.
-- **Projects**: each project with its steps, flowchart, notes, live board and history.
-- **AI team**: how much of Claude, ChatGPT, Gemini, Grok and free DeepSeek is used, who is busy, and which project goes first.
-- **Job line**: jobs for the other AIs wait in your Cortex and your computer starts them, also while Claude is at its limit. A job stopped by a 5-hour limit goes on after the reset.
-- **AI plugins**: hook ChatGPT, Gemini and local models up to the same memory.
-- **Artifacts**, **Automations**, **Computers**, **Usage**, **Activity**, and **Add a chat** (one paste connects any chat).
+Cortex is one dashboard and one memory behind all of them:
+
+- **You see everything in one place.** What is running, what is finished, and what waits for you.
+- **Your AIs remember.** Tell one AI something once, and the others can look it up.
+- **Nothing you pay for goes to waste.** See how much of each AI you have used and when it resets.
+- **Your AIs work as a team.** Your main AI plans and hands out jobs. The others do them, even while your main one is at its limit.
+- **Your computer is on it too.** How busy it is, which apps work the hardest, and whether it is on, from your phone.
+
+You don't need to know how to code. You paste two texts, and your AI sets it up with you, one click at a time.
+
+## Is it for me?
+
+If you have more than one thing going on, yes. It doesn't have to be about tech or business.
+
+| You are | Cortex can keep |
+| --- | --- |
+| **A student** | Classes, due dates, study plans, what you already covered |
+| **A parent or running a home** | Appointments, bills to check, repairs, the school list, the next birthday |
+| **Looking for a job** | Where you applied, who answered, what to send next |
+| **Planning a trip, a wedding or a move** | Every step, who does it, what is still open |
+| **A writer, musician or video maker** | Ideas, drafts, episodes, what is posted and what comes next |
+| **Running a small business** | Customers to call back, orders, ads, invoices |
+| **Learning something new** | Your plan, your notes, your progress |
+| **Building an app or a game** | Steps, bugs, jobs for the other AIs, what was tested |
+
+Use one project or fifty. You make a new one by saying it: "Start a project for our summer trip."
+
+## How it works
+
+```
+   You talk to your AI, like always
+                │
+                ▼
+  Your AI writes down what matters  ──►  Your Cortex  ◄──  Your computer says how it is doing
+  (steps, facts, what waits on you)      (your own free
+                                          database)
+                                             │
+                     ┌───────────────────────┼───────────────────────┐
+                     ▼                       ▼                       ▼
+              The dashboard           Your other AIs            Your phone
+```
+
+1. **Your AI does the writing.** When it starts, finishes or needs something, it adds one line to your Cortex. You don't fill in anything.
+2. **It is saved in your own database.** That is a free account at Supabase, in your name. The maker of this kit can't see it.
+3. **The dashboard shows it**, on your computer and your phone.
+4. **Every AI you connect reads the same memory**, so you can switch between them without starting over.
+
+## Pick your main AI
+
+Your main AI is the one you talk to most. It sets everything up and becomes the manager of the others. You can change it later by asking.
+
+| Your main AI | What you need | Dashboard | Start here |
+| --- | --- | --- | --- |
+| **Claude** | Any plan. Pro or higher for the dashboard inside Claude | Inside Claude, or as a web page | [**Start with Claude**](start/claude.md) |
+| **ChatGPT** | Easiest on Plus or higher. On Free and Go, the desktop app | Web page | [**Start with ChatGPT**](start/chatgpt.md) |
+| **Gemini** | Google's free Antigravity app, or a Gemini account that allows custom apps | Web page | [**Start with Gemini**](start/gemini.md) |
+| **Grok** | An account that can add its own connector | Web page | [**Start with Grok**](start/grok.md) |
+
+Each guide has the exact clicks and the **two things to paste**. The dashboard takes about 15 minutes. Adding your computer and the AI team takes longer, and you can do it another day.
+
+**Use several AIs?** Pick one as the main one. The others join the team and read the same memory.
+
+### What each AI brings
+
+| | Claude | ChatGPT | Gemini | Grok |
+| --- | --- | --- | --- | --- |
+| Can be your main AI | Yes | Yes | Yes | Yes |
+| Takes jobs in the background (Windows) | Yes | Yes | Answers in text only | Answers in text only |
+| Usage is read by itself | Yes | Yes | You tell it the number | You tell it the number |
+| Your Cortex on the phone | Claude app, web page, iPhone widget | Web page on the Home Screen | Web page on the Home Screen | Web page on the Home Screen |
+| Strong at | Planning, long work, working inside your programs | Code, pictures, scheduled tasks | Gmail, Calendar, long files and videos | Live news and X |
+
+Free **DeepSeek** can join the team too, without an account.
+
+## What it costs
+
+Cortex is free, and Supabase has a free plan that is enough for it. You only pay for the AI plans you already have. Nothing here needs an API key, a card or an upgrade. One thing to know: Supabase pauses free projects that nobody uses for about a week. Opening it at Supabase and clicking **Restore** brings it back with your data.
+
+## Is it safe?
+
+- Your data sits in your own database. The kit sends nothing to its maker.
+- A browser or computer only gets in after you pair it with a code, and you can turn each one off.
+- Your AIs are told to ask you before they send, pay, post or delete anything.
+- It is built to keep passwords, card numbers and keys out. Still, don't put them in.
+- An AI that is connected to Supabase can reach what is in your Supabase account. If you keep other projects there, use a separate account for Cortex.
+
+## See it
 
 Everything in the pictures is made-up sample data in the **Space** look. Pick a look with the palette button at the top.
 
@@ -48,68 +130,51 @@ Open a project and its map shows every step, where it branches, what is running 
 |---|---|
 | ![Projects](docs/projects.jpg) | ![AI usage](docs/usage.jpg) |
 
-## Set it up: two things to paste
+## On your phone
 
-1. Open [claude.ai/projects](https://claude.ai/projects), click **New project**, and name it **Cortex**.
-2. Paste this into the project's **instructions** and save:
+Open the web page on any iPhone or Android, pair it once, and add it to your Home Screen: [steps](EXTRAS.md#your-dashboard-on-any-phone).
 
-```
-This project is where I set up and manage my Cortex: my dashboard, shared memory and AI team. I am not technical.
-
-IF MY CORTEX IS NOT SET UP YET (you have no Supabase connector, there is no Supabase project named cortex, or select mc.brief(); fails):
-Read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md and follow it from top to bottom. Do everything you can yourself. For what only I can do, give me the exact link and one click at a time, put any text to paste in a copy box, and wait for me to say done. If I come back later, look at what is already done and go on from there.
-
-ONCE IT IS SET UP:
-1. Before answering, run select mc.brief(); with the Supabase connector. If finished jobs are waiting to be checked, check them first and tell me in one line each.
-2. You are the manager of my AI team. Read select content from mc.vault_read('ai-team.md', true); and follow it. Split my work into jobs and put them in line with mc.ai_job_add, so they go on while you are at your limit. Check every result before it is used.
-3. When I ask for a change to my Cortex, my priorities or my AI team, do it and tell me in one line.
-4. New features to add are in https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/EXTRAS.md
-5. Report each real step with mc.report and save lasting facts with mc.note.
-6. Ask me before anything that sends, posts, pays, deletes or can't be undone. Never ask me for a password, code or card number.
-```
-
-3. Start a chat in that project and paste this:
-
-```
-Set up my Cortex. Follow https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md from top to bottom, and give me one step at a time.
-```
-
-Claude does the rest with you, one click at a time, and gives you one line to paste on your Windows computer for the AI team. Phone alerts, widgets, daily checks and more are in [`EXTRAS.md`](EXTRAS.md).
-
-## On your iPhone
+With Claude on an iPhone you also get a widget:
 
 ![The Cortex widget in three sizes, with sample numbers](docs/widget.jpg)
 
-The same numbers as a widget on your Home Screen or Lock Screen. The files are ready, and the [steps are here](EXTRAS.md#4-the-cortex-widget-on-your-iphone).
+The [widget steps are here](EXTRAS.md#4-the-cortex-widget-on-your-iphone).
 
-## Or set it up by hand (about 15 minutes, no coding)
+## Questions
 
-Tap **Set up** in the bar at the bottom of the dashboard. It walks you through every click. In short:
+**Do I need Claude?** No. Pick any of the four.
 
-1. **Get your own copy of the page.** On the shared [Cortex starter page](https://claude.ai/artifact/Ej1x8dGjrTx34Y5cWhbAwe), tap **Make your own** (or **Duplicate**). Your copy uses your own connectors.
-2. **Make a free Supabase project** at [supabase.com/dashboard](https://supabase.com/dashboard) and name it `cortex`.
-3. **Connect Supabase to Claude** at [claude.ai/settings/connectors](https://claude.ai/settings/connectors).
-4. **Add the tables**: in Supabase, open **SQL Editor**, paste [`setup.sql`](setup.sql), click **Run**.
-5. **Point the dashboard at it**: tap **Find my projects** and pick `cortex`.
-6. **Tell your AIs to report**: copy the prompt from the setup guide into your Claude project instructions (also in [`AI_INSTRUCTIONS.md`](AI_INSTRUCTIONS.md)).
-7. **Windows: add the AI team, the job line and your computer**: copy the prompt from step 7 into a Claude chat that has Supabase. Claude gives you one line to paste into PowerShell. It runs [`windows/setup.ps1`](windows/setup.ps1), which asks before each install.
-8. **Optional, AI plugins and phone capture**: paste the prompt from step 8 into a Claude chat with the Supabase connector. Claude deploys [`cortex-mcp`](supabase/functions/cortex-mcp/index.ts) and [`cortex-capture`](supabase/functions/cortex-capture/index.ts) for you. Then each AI gets its own address on the **AI plugins** tab.
+**Do I have to use it from a computer?** The setup is easiest on one. After that the phone is enough.
 
-## How it works
+**Does it work on a Mac?** The dashboard and the memory work everywhere. The background job line is for Windows only for now. A Mac can report how it is doing with the [helper](helper/cortex-helper.sh).
 
-```
- Your AIs (Claude chats, Claude Code, scripts)
-        │  select mc.report(...)  /  mc.note(...)  /  mc.vault_put(...)
-        ▼
- Your Supabase project  ──  schema "mc" (private, row-level security on)
-        ▲                          ▲
-        │ Supabase connector       │ public.cortex_ping (token-checked)
- Cortex dashboard (artifact)   Computer helper (every 2 min)
-```
+**What if I stop using an AI?** Your memory stays. Say "make ChatGPT my main AI" and go on there.
 
-- Everything lives in a private `mc` schema with row level security turned on for every table. The setup script does this for you, and nothing in it is exposed through Supabase's public API.
-- The only outside doors are `public.cortex_ping` (computer stats, needs a device token), `public.cortex_jobs` (lets your computer fetch and finish jobs, never add one, needs the same token), `public.cortex_mcp` (AI plugins, needs a per-AI key) and `public.cortex_capture` (phone capture, needs your capture key). Only hashes of device and AI keys are stored, and each key can be turned off from the dashboard.
-- Your copy of the page talks to your database through your own Supabase connector. Nothing is sent to the author.
+**My plan doesn't show a button from the guide.** Plans and menus change often. Send your AI a screenshot, or start with another AI you have.
+
+**How new is this?** New. The database and the dashboard are tested. The Windows scripts were only tested with stand-in programs, and not every AI plan was tried. If something breaks, tell your AI what you see, or open an [issue](https://github.com/ThomasCobosBernalDev/cortex-starter/issues).
+
+---
+
+# For people who want the details
+
+## Set it up by hand
+
+Open the dashboard and tap **Set up** in the bar at the bottom. Pick your main AI, and it shows every click. In short:
+
+1. **Make a free Supabase project** at [supabase.com/dashboard](https://supabase.com/dashboard) and name it `cortex`.
+2. **Add the tables**: in Supabase, open **SQL Editor**, paste [`setup.sql`](setup.sql), click **Run**.
+3. **Connect Supabase to your AI** (see your guide in [`start/`](start)).
+4. **Connect the dashboard.** In Claude: open the [shared page](https://claude.ai/artifact/Ej1x8dGjrTx34Y5cWhbAwe), tap **Make your own**, then **Find my projects**. Anywhere else: open the web page with your own connect link and pair it.
+5. **Tell your AIs to report** with the text in [`AI_INSTRUCTIONS.md`](AI_INSTRUCTIONS.md), and say who the manager is: `select mc.main_set('chatgpt');`
+6. **Windows: add the AI team and your computer.** Your AI gives you one line for PowerShell. It runs [`windows/setup.ps1`](windows/setup.ps1), which asks before each install.
+7. **Optional: AI plugins and phone capture**, two small Supabase functions: [`cortex-mcp`](supabase/functions/cortex-mcp/index.ts) and [`cortex-capture`](supabase/functions/cortex-capture/index.ts).
+
+## The doors into your database
+
+- Everything lives in a private `mc` schema with row level security on every table. Nothing in it is exposed through Supabase's public API.
+- There are five small doors, each with its own secret: `public.cortex_ping` (computer stats), `public.cortex_jobs` (your computer fetches and finishes jobs, it can't add one), `public.cortex_page` (the web page), `public.cortex_mcp` (AI plugins) and `public.cortex_capture` (phone capture). For computers, pages and AI plugins only a hash of the secret is stored.
+- The web page runs as a small database role of its own. It can use the dashboard's functions, but it can't pair anything, hand jobs to your computer, change the main AI, or reach anything outside Cortex. Its secret stays in that browser. `select * from mc.page_list();` lists the paired pages and `select mc.page_off(1);` turns one off.
 - The vault scrubs ID-style numbers, card numbers, passwords, codes and API keys before saving.
 
 ## The functions your AIs use
@@ -123,37 +188,39 @@ Tap **Set up** in the bar at the bottom of the dashboard. It walks you through e
 | `select mc.vault_put('{"path":"folder/name.md","content":"..."}'::jsonb);` | Save shared memory |
 | `select * from mc.vault_search('words', true);` | Search shared memory |
 | `select mc.earn('key', 120, 'source');` | Log earnings for this month |
-| `select mc.usage_reading(42);` | Log your weekly AI usage percent |
+| `select mc.main_set('chatgpt');` | Choose your main AI: `claude`, `chatgpt`, `gemini` or `grok` |
+| `select mc.page_pair('CODE', 'My phone');` | Let a browser open your dashboard |
+| `select mc.usage_reading(42);` | Log your weekly Claude usage percent |
 
 ## The AI team
 
-Claude is the manager and hands small jobs to the other AIs, so a small Claude plan lasts longer.
+Your main AI is the manager and hands small jobs to the others, so a small plan lasts longer.
 
-- `windows/ask-ai.ps1` starts one job for ChatGPT (Codex), DeepSeek (through OpenCode, free) or Grok. Each job gets its own folder and copies of only the files you name. Files that look private are refused, and every job must say what is off limits.
-- Codex runs in its own sandbox. DeepSeek gets file tools only: no commands, no web, nothing outside the job folder. Grok can read and answer but not change files.
+- `windows/ask-ai.ps1` starts one job for ChatGPT (Codex), Claude (Claude Code), Gemini (Antigravity CLI), Grok or DeepSeek (through OpenCode, free). Each job gets its own folder and copies of only the files you name. Files that look private are refused, and every job must say what is off limits.
+- Codex runs in its own sandbox. DeepSeek gets file tools only: no commands, no web, nothing outside the job folder. Claude gets the same, without your connectors. Gemini and Grok can read and answer but not change files. We found no clear answer from Google on starting Gemini from a script with a personal account, so that one is your choice.
 - Claude's and ChatGPT's usage is read every 15 minutes by the Windows helper, without running any AI. Other AIs are counted per job or typed in.
-- `select mc.ai_status();` says who has room and the pace: who to push so nothing is left at the reset, who to save, and when Claude itself should hold back. `select mc.ai_set('{"ai":"grok","on":true,"plan":"trial"}');` adds an AI. `select mc.priority_set('my-game','high');` sets which project goes first.
+- `select mc.ai_status();` says who has room and the pace: who to push so nothing is left at the reset, who to save, and when your main AI itself should hold back. `select mc.ai_set('{"ai":"grok","on":true,"plan":"trial"}');` adds an AI. `select mc.priority_set('my-game','high');` sets which project goes first.
 - The rules every AI follows are saved in your vault as `ai-team.md` ([copy here](windows/ai-team.md)).
 
 ChatGPT Go: OpenAI's pricing page lists Codex for Go in the desktop app only, while some Go users report the terminal version works. The setup tests it and turns it off if your plan refuses. Terms and free limits change, so check them now and then.
 
 ## Files
 
-- `START_HERE.md`: what Claude reads to set everything up.
-- `EXTRAS.md`: phone access, alerts, widgets, schedules and more, with prompts.
-- `index.html`: the dashboard (setup.sql and the plugin code are built into it, so the setup guide can show them).
+- `start/`: one guide for each main AI, with the two things to paste.
+- `START_HERE.md`: what your AI reads to set everything up.
+- `EXTRAS.md`: phone, alerts, widgets, schedules and more, with prompts.
+- `AI_INSTRUCTIONS.md`: the text that makes every chat use your Cortex.
+- `index.html`: the dashboard, for Claude and as a web page.
 - `setup.sql`: the database setup. Safe to run again; it never deletes data.
-- `supabase/functions/cortex-mcp/index.ts`: the AI plugins add-on (one MCP address per AI, read only or read plus its own inbox).
-- `supabase/functions/cortex-capture/index.ts`: the phone capture add-on (a private key in the address; notes land in your task list).
-- `widget/`: the iPhone widget. `EXTRAS.md`, number 4, has the steps to put it on your phone.
-- `windows/`: the AI team kit and computer helper for Windows.
-- `helper/cortex-helper.sh`: the same helper for a Mac.
-- `AI_INSTRUCTIONS.md`: the prompt to give your AIs.
+- `supabase/functions/`: the AI plugins and phone capture add-ons.
+- `widget/`: the iPhone widget for the Claude app.
+- `windows/`: the AI team kit, job line and computer helper for Windows.
+- `helper/cortex-helper.sh`: the computer helper for a Mac.
 
 ## Start over
 
-In the Supabase SQL Editor run `drop schema mc cascade; drop function if exists public.cortex_ping(text, jsonb), public.cortex_mcp(text, text, jsonb), public.cortex_capture(text, text, text);` then run `setup.sql` again. To remove the Mac helper: `launchctl unload ~/Library/LaunchAgents/com.cortex.helper.plist && rm -rf ~/cortex ~/Library/LaunchAgents/com.cortex.helper.plist`. To remove the Windows helper: `powershell -ExecutionPolicy Bypass -File cortex-helper.ps1 -Uninstall`.
+In the Supabase SQL Editor run `drop schema mc cascade; drop function if exists public.cortex_ping(text, jsonb), public.cortex_mcp(text, text, jsonb), public.cortex_capture(text, text, text), public.cortex_jobs(text, text, jsonb), public.cortex_page(text, text);` then run `setup.sql` again. To remove the Mac helper: `launchctl unload ~/Library/LaunchAgents/com.cortex.helper.plist && rm -rf ~/cortex ~/Library/LaunchAgents/com.cortex.helper.plist`. To remove the Windows helper: `powershell -ExecutionPolicy Bypass -File cortex-helper.ps1 -Uninstall`.
 
 ## License
 
-MIT. Built with Claude. Not made or endorsed by Anthropic.
+MIT. Built with Claude. Not made or endorsed by Anthropic, OpenAI, Google, xAI, DeepSeek or Supabase.

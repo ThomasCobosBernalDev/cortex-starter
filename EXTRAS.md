@@ -1,12 +1,35 @@
 # Extras
 
-Everything else a full Cortex can do. Paste a prompt into the **Code** tab of the Claude desktop app, in your Cortex folder, and Claude sets it up with you. Start with the first two.
+Everything else a full Cortex can do. Paste a prompt into your main AI, and it sets it up with you.
+
+| Works with | Extras |
+| --- | --- |
+| **Any main AI** | The dashboard on your phone (just below), 1, 3, 5 to 11, 13, 14 |
+| **Claude only** | 2 (Remote Control), 4 (iPhone widget), 12 (own app) |
+
+Prompts that touch files or install something need an AI on your computer: the **Code** tab of the Claude desktop app, Codex in the ChatGPT desktop app, or Antigravity.
+
+## Your dashboard on any phone
+This works with every main AI, on iPhone and Android.
+
+1. Ask your AI on your computer, and send the link to your phone:
+
+```
+Give me the link that connects the Cortex web page to my Supabase project named cortex: https://thomascobosbernaldev.github.io/cortex-starter/#connect=PROJECT_ID.PUBLISHABLE_KEY with my project ID and its publishable key filled in. Never use the secret key. When I paste a page code, pair it with mc.page_pair and the label Phone.
+```
+
+2. Open the link on your phone. It shows a code. Tap **Copy**, and paste it to your AI.
+3. Your Cortex opens by itself a few seconds later.
+4. **iPhone (Safari):** tap **Share**, then **Add to Home Screen**. Open the new icon, tap **Set up**, paste the link in step 4, and pair it once more, because iPhones keep Home Screen icons apart from Safari.
+5. **Android (Chrome):** tap the **three dots**, then **Add to Home screen**.
+
+Lost the phone? Tell your AI: "Show mc.page_list() and turn off my phone."
 
 ## Already in the starter
 Overview, Brain (galaxy, seven looks, tour, time-lapse, Ask button), Projects, project boards, AI usage and pace, project priority, Computers, Automations, Artifacts, Activity, shared memory, the job line, and the AI team rules.
 
 ## 1. Check your computer from your phone
-Nothing to install. In the Claude app on your phone, open **Artifacts**, tap your **Cortex**, then **Computers**. It needs the computer helper from the setup, and the computer must be on.
+Nothing to install. Open your Cortex on your phone (in the Claude app under **Artifacts**, or the web page), then **Computers**. It needs the computer helper from the setup, and the computer must be on.
 
 ## 2. Use Claude on your computer from your phone
 Claude calls this Remote Control. It works on Pro and higher plans, and the computer must stay on and awake.
@@ -19,12 +42,14 @@ Claude calls this Remote Control. It works on Pro and higher plans, and the comp
 Help me turn on Remote Control for all my local Claude Code sessions, so I can start and continue work on this computer from my phone. Read https://code.claude.com/docs/en/remote-control.md first. Also show me how to stop this computer from sleeping while it is plugged in, and how to undo that.
 ```
 
-## 3. Phone alerts when Claude needs you
+## 3. Phone alerts when your AI needs you
 ```
-When you need me for something important, or a long job finishes or fails, alert my phone once. Connect my Google Calendar if it isn't connected. For an alert, create a calendar event titled "PROJECT: one short sentence" that starts 17 minutes from now, with a pop-up reminder 17 minutes before, no guests, shown as free. No private details in alerts, and none for routine progress. Add this rule to my Claude preferences text and copy it to my clipboard, open the page where I paste it, then send me one test alert.
+When you need me for something important, or a long job finishes or fails, alert my phone once. Connect my Google Calendar if it isn't connected. For an alert, create a calendar event titled "PROJECT: one short sentence" that starts 17 minutes from now, with a pop-up reminder 17 minutes before, no guests, shown as free. No private details in alerts, and none for routine progress. Give me this rule as text for my settings, tell me where to paste it, then send me one test alert.
 ```
 
 ## 4. The Cortex widget on your iPhone
+For the Claude app only. ChatGPT, Gemini and Grok have no widgets that can show your own numbers yet, so use the Home Screen icon above.
+
 ![The Cortex widget in three sizes, with sample numbers](docs/widget.jpg)
 
 How much of each AI is used, when it resets, what needs you and the jobs in line, on your Home Screen or Lock Screen. You need your Cortex set up first, iOS 26.4 or later and the newest Claude app.
@@ -43,11 +68,11 @@ Make the Cortex widget for my iPhone. Don't design a new one. Follow https://raw
 7. Hold your finger on the new widget, tap **Edit Widget** and choose **Cortex**.
 8. If it says **Load**, tap it. If it then says **Tap again**, tap once more.
 
-It may only update when you tap it, because of how Supabase's connector works. On Android, ask Claude in the app for an Android widget with the same numbers. This one is for iPhone and iPad.
+It may only update when you tap it, because of how Supabase's connector works. This one is for iPhone and iPad.
 
 ## 5. A daily check, and work that starts by itself
 ```
-Set up a scheduled task that runs every weekday at 8 AM: read select mc.brief();, tell me in five lines what is waiting on me, what is stuck and which AI has a lot left before its reset, and suggest the next three jobs. Keep it short, so it uses little of my plan. Don't start jobs, send or delete anything by yourself. Save the schedule in Cortex with mc.report and "state":"scheduled", so it shows under Automations.
+Set up a scheduled task that runs every weekday at 8 AM: read select mc.brief();, tell me in five lines what is waiting on me, what is stuck and which AI has a lot left before its reset, and suggest the next three jobs. Keep it short, so it uses little of my plan. If you can't make scheduled tasks here, tell me where in your app I can, one click at a time. Don't start jobs, send or delete anything by yourself. Save the schedule in Cortex with mc.report and "state":"scheduled", so it shows under Automations.
 ```
 
 ## 6. Find to-dos in your email
@@ -61,13 +86,13 @@ Find the notes and plans in my project folders (md and txt files) and save them 
 ```
 
 ## 8. Let ChatGPT and others read your Cortex
-On your Cortex page: **Set up**, step 8, copy the prompt and paste it into a Claude chat that has Supabase. Then open the **AI plugins** tab, pick an AI and tap **Make my address**. That address works like a password, so keep it private. ChatGPT needs a plan that allows custom connectors, and Go may not.
+First check if that AI can connect Supabase itself (see [`start/`](start)), because that is simpler. If not, on your Cortex page: **Set up**, step 7, copy the prompt and paste it into a chat that has Supabase. Then open the **AI plugins** tab, pick an AI and tap **Make my address**. That address works like a password, so keep it private. ChatGPT needs a plan that allows custom connectors, and Go may not.
 
 ## 9. Save a thought from your phone
-It is part of the same step 8. Then open **Add a chat** on your Cortex page and follow the phone capture card.
+It is part of the same step 7. Then open **Add a chat** on your Cortex page and follow the phone capture card.
 
 ## 10. The job line
-It is part of the setup: jobs for ChatGPT, DeepSeek and Grok wait in your Cortex, and your computer starts them without using any AI, also while Claude is at its limit. A job stopped by a 5-hour limit goes on after the reset. Ask Claude "what is in the job line?", or say "pause the job line". To turn it off on the computer:
+It is part of the setup: jobs for your other AIs wait in your Cortex, and your computer starts them without using any AI, also while your main AI is at its limit. A job stopped by a 5-hour limit goes on after the reset. Ask your AI "what is in the job line?", or say "pause the job line". To turn it off on the computer:
 
 ```
 powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Cortex\cortex-jobs.ps1" -Uninstall
@@ -75,13 +100,20 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Cortex\cortex-jobs.ps
 
 ## 11. Add another AI
 ```
-Add Grok (or Gemini) to my AI team. Read windows/ask-ai.ps1 and ai-team.md in my Cortex starter folder. Install its terminal program from the maker's own site after I say yes, let me sign in in its own window, test it with one tiny job in a locked folder, and turn it on with mc.ai_set. If my plan or trial doesn't include it, leave it off and tell me.
+Add Grok (or Gemini, or Claude) to my AI team. Read windows/ask-ai.ps1 and ai-team.md in my Cortex starter folder. Install its terminal program from the maker's own site after I say yes, let me sign in in its own window, test it with one tiny job in a locked folder, and turn it on with mc.ai_set. If my plan or trial doesn't include it, leave it off and tell me.
 ```
 
 ## 12. Install Cortex as its own app
 In the Claude desktop app, open your Cortex. If an **Install as an app** button shows, click it. Phones can't do this, so use the Claude app there.
 
-## 13. Keep it up to date
+## 13. Change your main AI
+Open the guide for the new one in [`start/`](start), connect Supabase there, paste box 1, and send this:
+
+```
+You are my main AI from now on. In my Supabase project named cortex run select mc.main_set('chatgpt'); with your own name (claude, chatgpt, gemini or grok). Then read select mc.brief(); and tell me what is going on.
+```
+
+## 14. Keep it up to date
 ```
 Check github.com/ThomasCobosBernalDev/cortex-starter for a newer version than my copy in Cortex\starter. Tell me in plain words what is new. If I say yes: back up my changed files, copy the new scripts, and put the new setup.sql on my clipboard for me to run in Supabase. Running it again keeps my data. My ai-team.md rules stay as they are unless I say otherwise.
 ```

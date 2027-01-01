@@ -1,4 +1,4 @@
-# Cortex setup for a Windows computer. Claude gives you one line to paste into PowerShell, and that line runs this file.
+# Cortex setup for a Windows computer. Your AI gives you one line to paste into PowerShell, and that line runs this file.
 # It asks before each install, never asks for a password, and shows a pairing code instead of a secret.
 # Running it again is safe. Works with the PowerShell that comes with Windows (5.1). Keep this file plain ASCII.
 function Start-CortexSetup([string]$Url, [string]$Key) {
@@ -12,7 +12,7 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
     if ($f) { return $f.Source }
   }
   if ($env:OS -ne 'Windows_NT') { Write-Host 'This setup is for Windows.'; return }
-  if ($Url -notmatch '^https://[a-z0-9]{20}\.supabase\.co$' -or $Key -notmatch '^[A-Za-z0-9._-]{20,400}$') { Write-Host 'The line was not complete. Go back to Claude, copy the whole line and paste it again.'; return }
+  if ($Url -notmatch '^https://[a-z0-9]{20}\.supabase\.co$' -or $Key -notmatch '^[A-Za-z0-9._-]{20,400}$') { Write-Host 'The line was not complete. Go back to your AI chat, copy the whole line and paste it again.'; return }
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
   Write-Host 'CORTEX SETUP. This takes about 10 minutes. Keep this window open.' -ForegroundColor Green
 
@@ -36,9 +36,12 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   }
   $npm = Find 'npm'
   if (-not (Find 'opencode') -and $npm -and (Yes 'Install OpenCode? It runs DeepSeek, which is free and needs no account.')) { & $npm install -g opencode-ai | Out-Host }
-  if (-not (Find 'codex') -and $npm -and (Yes 'Do you pay for ChatGPT? If yes, install Codex, the way ChatGPT works in the background.')) { & $npm install -g '@openai/codex' | Out-Host }
-  if (-not (Find 'claude') -and (Yes 'Install Claude Code for the terminal? Cortex uses it to read how much of your Claude plan is used.')) {
+  if (-not (Find 'codex') -and $npm -and (Yes 'Do you use ChatGPT? If yes, install Codex, the way ChatGPT works in the background.')) { & $npm install -g '@openai/codex' | Out-Host }
+  if (-not (Find 'claude') -and (Yes 'Do you pay for Claude? If yes, install Claude Code for the terminal. It takes jobs and lets Cortex read how much of your plan is used.')) {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command 'irm https://claude.ai/install.ps1 | iex' | Out-Host
+  }
+  if (-not (Find 'agy') -and (Yes 'Do you use Gemini? If yes, install Antigravity CLI, the way Gemini works in the background. It has a free weekly amount.')) {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command 'irm https://antigravity.google/cli/install.ps1 | iex' | Out-Host
   }
 
   Say '3 of 5. Signing in. Your browser opens, and you sign in there as usual'
@@ -47,6 +50,9 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   $x = Find 'claude'
   if ($x) { $ErrorActionPreference = 'Continue'; & $x auth status 2>&1 | Out-Null; $in = ($LASTEXITCODE -eq 0); $ErrorActionPreference = 'Stop'
     if (-not $in -and (Yes 'Sign in to Claude now?')) { & $x auth login | Out-Host } }
+  $x = Find 'agy'
+  if ($x) { $ErrorActionPreference = 'Continue'; & $x login --status 2>&1 | Out-Null; $in = ($LASTEXITCODE -eq 0); $ErrorActionPreference = 'Stop'
+    if (-not $in -and (Yes 'Sign in to Gemini (your Google account) now?')) { & $x login | Out-Host } }
 
   Say '4 of 5. Your project folder'
   Write-Host 'Drag the folder of the project you work on into this window and press Enter. To skip, just press Enter.'
@@ -56,7 +62,7 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
     $mf = Join-Path $dir 'projects.json'; $map = [ordered]@{}
     if (Test-Path -LiteralPath $mf) { (Get-Content -LiteralPath $mf -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $map[$_.Name] = $_.Value } }
     $map[$folder] = $pk; [IO.File]::WriteAllText($mf, ($map | ConvertTo-Json), (New-Object System.Text.UTF8Encoding($false)))
-  } elseif ($folder) { Write-Host 'That folder was not found, so it was skipped. Claude can add it later.'; $folder = '' }
+  } elseif ($folder) { Write-Host 'That folder was not found, so it was skipped. Your AI can add it later.'; $folder = '' }
 
   Say '5 of 5. Pairing with your Cortex'
   $token = ''
@@ -66,19 +72,19 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   }
   @{ url = $Url; key = $Key; token = $token } | ConvertTo-Json | Set-Content -LiteralPath $cfg -Encoding ASCII
   $sha = [Security.Cryptography.SHA256]::Create(); $code = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($token))) -replace '-', '').ToLower()
-  $have = @(); foreach ($p in @(@('codex', 'ChatGPT'), @('opencode', 'DeepSeek'), @('grok', 'Grok'), @('claude', 'Claude usage'))) { if (Find $p[0]) { $have += $p[1] } }
+  $have = @(); foreach ($p in @(@('codex', 'ChatGPT'), @('opencode', 'DeepSeek'), @('grok', 'Grok'), @('claude', 'Claude'), @('agy', 'Gemini'))) { if (Find $p[0]) { $have += $p[1] } }
   $msg = "Cortex pairing code: $code`r`nComputer: $env:COMPUTERNAME`r`nInstalled: $($have -join ', ')"; if ($folder) { $msg += "`r`nProject folder: $folder (key $pk)" }
   Set-Clipboard -Value $msg
-  Write-Host 'Go back to your Claude chat, press Ctrl + V, and send it. It is already copied.' -ForegroundColor Yellow
-  Write-Host 'This window goes on by itself when Claude has answered.'
+  Write-Host 'Go back to your AI chat, press Ctrl + V, and send it. It is already copied.' -ForegroundColor Yellow
+  Write-Host 'This window goes on by itself when it has answered.'
   $body = [Text.Encoding]::UTF8.GetBytes((@{ token = $token; action = 'hello'; body = @{} } | ConvertTo-Json -Compress)); $ok = $false; $end = (Get-Date).AddMinutes(30)
   while (-not $ok -and (Get-Date) -lt $end) {
     try { $ok = [bool](Invoke-RestMethod -Method Post -Uri "$Url/rest/v1/rpc/cortex_jobs" -Headers @{ apikey = $Key } -ContentType 'application/json' -Body $body -TimeoutSec 20).ok } catch { }
     if (-not $ok) { Start-Sleep -Seconds 4 }
   }
-  if (-not $ok) { Write-Host 'No answer from Cortex yet. Paste the same line again when Claude says it is paired.'; return }
+  if (-not $ok) { Write-Host 'No answer from Cortex yet. Paste the same line again when your AI says it is paired.'; return }
   & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'cortex-helper.ps1') -Install -Url $Url -Key $Key -Token $token | Out-Host
   & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'cortex-jobs.ps1') -Install | Out-Host
-  Write-Host ''; Write-Host 'Done. You can close this window and go back to Claude.' -ForegroundColor Green
+  Write-Host ''; Write-Host 'Done. You can close this window and go back to your AI chat.' -ForegroundColor Green
 }
 Start-CortexSetup $CortexUrl $CortexKey

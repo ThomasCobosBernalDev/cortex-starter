@@ -36,20 +36,20 @@
   function copyBox(id, text){ return '<div class="cxs-copy"><pre id="' + id + '">' + esc(text) + '</pre><button class="cxs-btn g" type="button" data-cxcopy="' + id + '">Copy</button></div>'; }
   function fnPrompt(){
     var ref = myPid || "YOUR_PROJECT_ID";
-    return "Use the Supabase connector's deploy_edge_function tool to deploy two Edge Functions to my project " + ref + ", then tell me when both are live.\n" +
+    return "Use the Supabase deploy_edge_function tool to deploy two Edge Functions to my project " + ref + ", then tell me when both are live.\n" +
       "For each: entrypoint index.ts, verify_jwt false (a key in the address is the lock). Use each file exactly as given.\n\n" +
       "1. Name: cortex-mcp. index.ts:\n\n" + (window.CX_FN_SRC || "(see supabase/functions/cortex-mcp/index.ts in the Cortex starter repo)") +
       "\n\n2. Name: cortex-capture. index.ts:\n\n" + (window.CX_CAP_SRC || "(see supabase/functions/cortex-capture/index.ts in the Cortex starter repo)");
   }
   function aiPrompt(){
     var ref = myPid || "YOUR_PROJECT_ID";
-    return "I use Cortex, my status hub. It lives in my Supabase project " + ref + " (schema mc). Use the Supabase connector's execute_sql tool.\n" +
+    return "I use Cortex, my status hub. It lives in my Supabase project " + ref + " (schema mc). Reach it with the Supabase connector (also called app, plugin or MCP server), tool execute_sql.\n" +
       "1. Before working on any of my projects, run: select mc.brief(); and for one project: select mc.brief('PROJECT_KEY');\n" +
       "2. When you start, finish or fail a real piece of work, or need me, report it once:\n" +
       "   select mc.report('{\"project\":\"PROJECT_KEY\",\"node\":\"SHORT_STEP_NAME\",\"state\":\"running|waiting|done|error\",\"detail\":\"a few plain words\",\"via\":\"app\"}'::jsonb);\n" +
-      "   When waiting on me, add \"where\": the app and path to this chat, like \"Claude app > Projects > NAME > CHAT\".\n" +
+      "   When waiting on me, add \"where\": the app and path to this chat, like \"APP > Projects > NAME > CHAT\".\n" +
       "3. Save lasting facts about a project: select mc.note('PROJECT_KEY','short-id','Title','one or two lines');\n" +
-      "4. You are the manager of my AI team. For anything bigger than a quick question, run select mc.ai_status(); and read select content from mc.vault_read('ai-team.md', true); then follow both: put jobs for the other AIs in line with mc.ai_job_add when it saves Claude usage, not in a browser, check their work before using it, and use each AI's limit up before it resets.\n" +
+      "4. You are the manager of my AI team. For anything bigger than a quick question, run select mc.ai_status(); and read select content from mc.vault_read('ai-team.md', true); then follow both: put jobs for the other AIs in line with mc.ai_job_add when it saves your own usage, not in a browser, check their work before using it, and use each AI's limit up before it resets.\n" +
       "5. PROJECT ORDER in mc.ai_status() decides who goes first. Never assume it. Change it only when I say so: select mc.priority_set('PROJECT_KEY','high'); and tell me the new order in one line.\n" +
       "6. Ask me before anything that sends, posts, pays, deletes or can't be undone. Never buy credits or upgrade a plan without my yes. The other AIs never do any of these.\n" +
       "7. When I must do something myself, give me the exact link, then one click per step, and any text to paste in a copy box.\n" +
@@ -64,8 +64,8 @@
       "First ask me which AIs I pay for and each plan's name, and save them with mc.ai_set. I am not technical, so give me one step at a time, and never ask me for a password or code.";
   }
   // Same text as PROJECT_INSTRUCTIONS.md in the repo.
-  function projText(){ return "This project is where I set up and manage my Cortex: my dashboard, shared memory and AI team. I am not technical.\n\nIF MY CORTEX IS NOT SET UP YET (you have no Supabase connector, there is no Supabase project named cortex, or select mc.brief(); fails):\nRead https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md and follow it from top to bottom. Do everything you can yourself. For what only I can do, give me the exact link and one click at a time, put any text to paste in a copy box, and wait for me to say done. If I come back later, look at what is already done and go on from there.\n\nONCE IT IS SET UP:\n1. Before answering, run select mc.brief(); with the Supabase connector. If finished jobs are waiting to be checked, check them first and tell me in one line each.\n2. You are the manager of my AI team. Read select content from mc.vault_read('ai-team.md', true); and follow it. Split my work into jobs and put them in line with mc.ai_job_add, so they go on while you are at your limit. Check every result before it is used.\n3. When I ask for a change to my Cortex, my priorities or my AI team, do it and tell me in one line.\n4. New features to add are in https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/EXTRAS.md\n5. Report each real step with mc.report and save lasting facts with mc.note.\n6. Ask me before anything that sends, posts, pays, deletes or can't be undone. Never ask me for a password, code or card number."; }
-  function easyPrompt(){ return "Set up my Cortex. Follow https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md from top to bottom, and give me one step at a time."; }
+  function projText(){ return "This project is where I set up and manage my Cortex: my dashboard, shared memory and AI team. I am not technical. My Cortex runs on Supabase. You reach it with the Supabase connector (your app may call it an app, plugin or MCP server).\n\nIF MY CORTEX IS NOT SET UP YET (you have no Supabase tools, there is no Supabase project named cortex, or select mc.brief(); fails):\nRead https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md and follow it from top to bottom. Do everything you can yourself. For what only I can do, give me the exact link and one click at a time, put any text to paste in a copy box, and wait for me to say done. If I come back later, look at what is already done and go on from there.\n\nONCE IT IS SET UP:\n1. Before answering, run select mc.brief(); on my Supabase project named cortex. If finished jobs are waiting to be checked, check them first and tell me in one line each.\n2. You are the manager of my AI team. Read select content from mc.vault_read('ai-team.md', true); and follow it. Split my work into jobs and put them in line with mc.ai_job_add, so they go on while you are at your limit. Check every result before it is used.\n3. When I ask for a change to my Cortex, my priorities or my AI team, do it and tell me in one line.\n4. New features to add are in https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/EXTRAS.md\n5. Report each real step with mc.report and save lasting facts with mc.note.\n6. Ask me before anything that sends, posts, pays, deletes or can't be undone. Never ask me for a password, code or card number."; }
+  function easyPrompt(){ return "Set up my Cortex. You are " + AI().n + ", and you are my main AI. Follow https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md from top to bottom, and give me one step at a time."; }
   // Every project the connector lists, as [id, name].
   function projects(){
     return real.callTool("Supabase", "list_projects", {}).then(function(r){
@@ -87,47 +87,92 @@
       if (ok) reload();
     }).catch(function(){});
   }
+  // Your main AI decides where the texts go and how Supabase is connected.
+  var A = function(u, t){ return '<a href="' + u + '" target="_blank" rel="noopener">' + t + '</a>'; }, MCPU = "https://mcp.supabase.com/mcp";
+  var AIS = {
+    claude:{n:"Claude", ok:"Works on every plan. The dashboard inside Claude needs Pro or higher, on Free use the web page.",
+      where:"Open " + A("https://claude.ai/projects", "claude.ai/projects") + ", click <b>New project</b> and name it <b>Cortex</b>. Paste this into the project's <b>instructions</b> and save:", chat:"Start a chat in that project and paste this:",
+      con:["Open " + A("https://claude.ai/settings/connectors", "claude.ai/settings/connectors") + ".", "Click <b>Browse connectors</b>, search <b>Supabase</b>, click <b>Connect</b>, sign in and click <b>Authorize</b>."],
+      all:"your " + A("https://claude.ai/settings/profile", "profile preferences") + " to cover every chat"},
+    chatgpt:{n:"ChatGPT", ok:"Easiest on Plus or higher. On Free and Go use the ChatGPT desktop app, where the connection is a small setting.",
+      where:"Open " + A("https://chatgpt.com/", "chatgpt.com") + ", click <b>New project</b> in the left bar and name it <b>Cortex</b>. Open the <b>three dots</b>, then <b>Project settings</b>, paste this into <b>Instructions</b> and save:", chat:"Start a chat in that project and paste this:",
+      con:["Open the " + A("https://chatgpt.com/plugins/plugin_asdk_app_69d3e5ee6a708191baa733f7b8931995", "Supabase page in ChatGPT") + ", click <b>Connect</b>, sign in and click <b>Authorize</b>. In a chat, type <b>@Supabase</b> to use it.", "Not offered on your plan? In the ChatGPT desktop app open <b>Settings</b>, <b>MCP servers</b>, <b>Add server</b>, pick <b>Streamable HTTP</b>, name it <b>supabase</b>, paste <b>" + MCPU + "</b>, click <b>Save</b>, then <b>Restart</b> and <b>Authenticate</b>."],
+      all:"<b>Settings</b>, <b>Personalization</b>, <b>Custom instructions</b> to cover every chat"},
+    gemini:{n:"Gemini", ok:"Best in Google's free Antigravity app. In the Gemini app itself, custom apps are only for some accounts in the US.",
+      where:"Get the free " + A("https://antigravity.google/download", "Antigravity app") + " and sign in with your Google account. Make a new folder named <b>Cortex</b> and open it there. Make a file named <b>GEMINI.md</b> in it, paste this and save:", chat:"Open the agent panel and paste this:",
+      con:["In Antigravity open <b>Settings</b>, <b>Customizations</b>, then <b>MCP Servers</b>, search <b>Supabase</b>, install it and sign in.", "In the Gemini app instead: open " + A("https://gemini.google.com/customize/connectors", "gemini.google.com/customize/connectors") + ", click <b>Custom</b>, name it <b>Supabase</b>, paste <b>" + MCPU + "</b> and sign in. If there is no <b>Custom</b> button, your account doesn't have it yet."],
+      all:"<b>Settings</b>, <b>Personal context</b> in the Gemini app to cover every chat"},
+    grok:{n:"Grok", ok:"Grok says connectors are for all users. Free accounts have low limits.",
+      where:"Open " + A("https://grok.com/", "grok.com") + ", click <b>Projects</b>, make a new one and name it <b>Cortex</b>. Paste this into its <b>instructions</b> and save:", chat:"Start a chat in that project and paste this:",
+      con:["Open " + A("https://grok.com/connectors", "grok.com/connectors") + ".", "Click <b>New Connector</b>, then <b>Custom</b>. Name it <b>Supabase</b>, paste <b>" + MCPU + "</b>, save, sign in and click <b>Authorize</b>."],
+      all:"<b>Settings</b>, <b>Customize</b> to cover every chat"}
+  };
+  function mainKey(){ var m; try { m = localStorage.getItem("cx-main"); } catch(e){} return AIS[m] ? m : "claude"; }
+  function AI(){ return AIS[mainKey()]; }
+  var WEB = window.CX_WEB || {}, CODE = "", PAGE = "https://thomascobosbernaldev.github.io/cortex-starter/";
+  // The fingerprint of this browser's secret. The secret itself never leaves the page except to open your own database.
+  function findCode(){ if (!WEB.conf || WEB.conf.ok || CODE || !(window.crypto && crypto.subtle)) return;
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(WEB.conf.secret)).then(function(b){ CODE = Array.prototype.map.call(new Uint8Array(b), function(x){ return ("0" + x.toString(16)).slice(-2); }).join(""); render(); wait(); }); }
+  function wait(){ WEB.ask("select 1 ok").then(function(){ WEB.conf.ok = true; set("cx-web", JSON.stringify(WEB.conf)); set("cx-pid", WEB.conf.pid); set("cx-demo", null); reload(); }, function(e){ var n = document.getElementById("cxs-wait"); if (n && e && e.code !== "not_paired") n.textContent = "No answer from your database yet. Check that setup.sql ran without an error."; setTimeout(wait, document.hidden ? 15000 : 4000); }); }
+  function codeText(){ return "Cortex page code: " + CODE + "\nPair it with my Cortex: select mc.page_pair('" + CODE + "', 'My browser'); Then tell me when it is done."; }
   function step(n, title, body){ return '<div class="cxs-step"><div class="cxs-n">' + n + '</div><div><h3>' + esc(title) + '</h3>' + body + '</div></div>'; }
+  function ol(a){ return '<ol>' + a.map(function(x){ return '<li>' + x + '</li>'; }).join("") + '</ol>'; }
   function render(){
-    bar.innerHTML = CX.demo
-      ? '<span class="d"></span><span><b>Demo data.</b><span class="cxs-long"> Make it yours in about 15 minutes.</span></span><button class="cxs-btn" type="button" data-cx="open">Set up</button>'
+    var waiting = WEB.on && WEB.conf && !WEB.conf.ok, ai = AI(), own = !!real;
+    bar.innerHTML = waiting ? '<span class="d"></span><span><b>Almost there.</b><span class="cxs-long"> One code to paste.</span></span><button class="cxs-btn" type="button" data-cx="open">Connect</button>' : CX.demo
+      ? '<span class="d"></span><span><b>Demo data.</b><span class="cxs-long"> Make it yours, free.</span></span><button class="cxs-btn" type="button" data-cx="open">Set up</button>'
       : '<span class="d" style="background:var(--green,#4ee597)"></span><span>Your database: <b>' + esc(CX.pid) + '</b></span><button class="cxs-btn g" type="button" data-cx="open">Setup</button>';
     bar.style.display = CX.demo || sheet.classList.contains("on") ? "" : "none";
-    var own = !!real;
-    sheet.innerHTML = '<button class="cxs-x" type="button" data-cx="close" aria-label="Close">×</button><h2>Make Cortex yours</h2>' +
-      '<p>About 15 minutes, no coding. You need a free Supabase account and Claude. Everything stays in your own database: nobody else, including whoever shared this page, can see it.</p>' +
-      '<div class="cxs-step"><div class="cxs-n">★</div><div><h3>Easiest: let Claude do it</h3><p>1. Open <a href="https://claude.ai/projects" target="_blank" rel="noopener">claude.ai/projects</a>, click <b>New project</b> and name it <b>Cortex</b>.</p><p>2. Paste this into the project\'s <b>instructions</b> and save:</p>' + copyBox("cxs-proj", projText()) + '<p>3. Start a chat in that project and paste this. Claude does the rest with you, one click at a time. The steps below are for doing it by hand.</p>' + copyBox("cxs-easy", easyPrompt()) + '</div></div>' +
-      step(1, "Get your own copy of this page", own
-        ? '<p>This copy can reach your Claude connectors, so you are already in your own copy. Go to step 2.</p>'
-        : '<p>A shared page can\'t use <i>your</i> connectors, so first make your own private copy.</p><ol><li>On this page in Claude, tap <b>Make your own</b> or <b>Duplicate</b> at the top of the page.</li><li>If Claude asks you to confirm, check that it uses Supabase, then confirm.</li><li>Open your copy and carry on from step 2 there.</li></ol>') +
-      step(2, "Make a free Supabase database", '<ol><li>Go to <a href="https://supabase.com/dashboard/sign-up" target="_blank" rel="noopener">supabase.com/dashboard/sign-up</a> and sign up.</li><li>Click <b>New project</b>, name it <b>cortex</b>, make up a database password (keep it in your password manager), pick the region nearest you, keep the <b>Free</b> plan, click <b>Create new project</b>.</li><li>Wait about a minute until it is ready.</li></ol>') +
-      step(3, "Connect Supabase to Claude", '<ol><li>Open <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">claude.ai/settings/connectors</a>.</li><li>Click <b>Browse connectors</b>, search <b>Supabase</b>, click <b>Connect</b>, sign in and click <b>Authorize</b>.</li></ol>') +
-      step(4, "Add the Cortex tables", '<ol><li>In Supabase, open your <b>cortex</b> project, then <b>SQL Editor</b> in the left bar.</li><li>Click <b>New query</b>, paste the setup script, click <b>Run</b>. It should say Success.</li></ol>' +
+    var h = '<button class="cxs-x" type="button" data-cx="close" aria-label="Close">×</button>';
+    if (WEB.other) h += '<div class="cxs-step"><div class="cxs-n">?</div><div><h3>Switch to another Cortex?</h3><p>The link you opened is for a different database, <b>' + esc(WEB.other[0]) + '</b>. Only switch if you or your own AI made that link.</p><div class="cxs-row"><button class="cxs-btn g" type="button" data-cx="switch">Switch</button></div></div></div>';
+    if (waiting) { findCode();
+      sheet.innerHTML = h + '<h2>Connect this browser</h2><p>Copy this and paste it into your AI chat. It is only a fingerprint, not a password. This page opens your Cortex by itself a few seconds after your AI says it is paired.</p>' + (CODE ? copyBox("cxs-code", codeText()) : '<p>' + (window.crypto && crypto.subtle ? "Making your code…" : "This browser can't make a safe code. Open the page in Chrome, Edge or Safari.") + '</p>') +
+        '<p id="cxs-wait">Waiting for your AI…</p><div class="cxs-row"><button class="cxs-btn g" type="button" data-cx="forget">Start over</button></div>'; return; }
+    h += '<h2>Make Cortex yours</h2><p>Free, no coding, about 15 minutes for the dashboard. Everything stays in your own database: nobody else, including whoever shared this page, can see it.</p>' +
+      '<p><b>Which AI do you use most?</b> It becomes your main AI, the manager of the others. You can change it later.</p><div class="cxs-row" role="group" aria-label="Main AI">' + Object.keys(AIS).map(function(k){ return '<button class="cxs-btn' + (k === mainKey() ? '' : ' g') + '" type="button" aria-pressed="' + (k === mainKey()) + '" data-cxmain="' + k + '">' + AIS[k].n + '</button>'; }).join("") + '</div><p>' + ai.ok + '</p>';
+    h += '<div class="cxs-step"><div class="cxs-n">★</div><div><h3>Easiest: let ' + ai.n + ' do it</h3><p>1. ' + ai.where + '</p>' + copyBox("cxs-proj", projText()) + '<p>2. ' + ai.chat + '</p>' + copyBox("cxs-easy", easyPrompt()) + '<p>' + ai.n + ' does the rest with you, one click at a time. The steps below are for doing it by hand.</p></div></div>';
+    h += step(1, "Make a free Supabase database", ol(['Go to ' + A("https://supabase.com/dashboard/sign-up", "supabase.com/dashboard/sign-up") + ' and sign up.', 'Click <b>New project</b>, name it <b>cortex</b>, make up a database password (keep it in your password manager), pick the region nearest you, keep the <b>Free</b> plan, click <b>Create new project</b>.', 'Wait about a minute until it is ready.'])) +
+      step(2, "Add the Cortex tables", ol(['In Supabase, open your <b>cortex</b> project, then <b>SQL Editor</b> in the left bar.', 'Click <b>New query</b>, paste the setup script, click <b>Run</b>. It should say Success.']) +
         (window.CX_SETUP_SQL ? '<details><summary style="cursor:pointer;color:var(--green,#4ee597);font-weight:600">Show the setup script</summary>' + copyBox("cxs-sql", window.CX_SETUP_SQL) + '</details>' : '<p>The setup script is <b>setup.sql</b> in the GitHub repo.</p>')) +
-      step(5, "Point this page at your database", '<p>Tap <b>Find my projects</b> and pick <b>cortex</b>, or paste the project ID (the code after <b>/project/</b> in your Supabase web address).</p>' +
+      step(3, "Connect Supabase to " + ai.n, ol(ai.con));
+    if (WEB.on) h += step(4, "Point this page at your database", '<p>Ask ' + ai.n + ':</p>' + copyBox("cxs-ask", "Give me the link that connects the Cortex web page to my Supabase project named cortex. It is " + location.origin.replace(/^null$|^file:.*/, "") + location.pathname + "#connect=PROJECT_ID.PUBLISHABLE_KEY with my project ID and its publishable key filled in. The publishable key is made to be public. Never use the secret or service key.") +
+        '<p>Open the link it gives you in this browser, or paste it here. Do the same on your phone.</p><div class="cxs-row"><input class="cxs-in" id="cxs-link" placeholder="Connect link" autocomplete="off" spellcheck="false"><button class="cxs-btn" type="button" data-cx="link">Connect</button></div>' +
+        '<div class="cxs-row"><input class="cxs-in" id="cxs-name" placeholder="Your first name, for the greeting" value="' + esc(CX.name) + '"><button class="cxs-btn g" type="button" data-cx="name">Save name</button></div>' +
+        (WEB.conf ? '<div class="cxs-row">' + (CX.demo ? '<button class="cxs-btn g" type="button" data-cx="mine">Show my Cortex</button>' : '<button class="cxs-btn g" type="button" data-cx="demo">Show the demo instead</button>') + '<button class="cxs-btn g" type="button" data-cx="forget">Disconnect this browser</button></div>' : '') +
+        '<p><b>On your phone:</b> once it is connected, tap <b>Share</b>, <b>Add to Home Screen</b> on an iPhone, or the three dots, <b>Add to Home screen</b> on Android. On an iPhone the new icon asks for its own code once.</p>');
+    else h += step(4, "Get the page and point it at your database", (own ? '<p>This copy can reach your Claude connectors, so it is already yours.</p>' : '<p>A shared page can\'t use <i>your</i> connectors. Tap <b>Make your own</b> or <b>Duplicate</b> at the top of the page, confirm that it uses Supabase, and go on in your copy.</p>') +
+        (mainKey() === "claude" ? '' : '<p>This view needs a Claude account. Without one, use the web page: ' + A(PAGE, PAGE.replace("https://", "")) + '</p>') +
+        '<p>Tap <b>Find my projects</b> and pick <b>cortex</b>, or paste the project ID (the code after <b>/project/</b> in your Supabase web address).</p>' +
         '<div class="cxs-row"><input class="cxs-in" id="cxs-pid" placeholder="Project ID" value="' + esc(myPid) + '" autocomplete="off" spellcheck="false"><button class="cxs-btn" type="button" data-cx="save">Connect</button><button class="cxs-btn g" type="button" data-cx="find"' + (own ? '' : ' disabled') + '>Find my projects</button></div><div id="cxs-list"></div>' +
         '<div class="cxs-row"><input class="cxs-in" id="cxs-name" placeholder="Your first name, for the greeting" value="' + esc(CX.name) + '"><button class="cxs-btn g" type="button" data-cx="name">Save name</button></div>' +
-        (CX.demo ? '' : '<div class="cxs-row"><button class="cxs-btn g" type="button" data-cx="demo">Show the demo instead</button></div>')) +
-      step(6, "Tell your AIs to report here", '<p>Paste this into the instructions of each Claude project you use, or into <a href="https://claude.ai/settings/profile" target="_blank" rel="noopener">your profile preferences</a> to cover every chat:</p>' + copyBox("cxs-ai", aiPrompt()) +
+        (CX.demo ? '' : '<div class="cxs-row"><button class="cxs-btn g" type="button" data-cx="demo">Show the demo instead</button></div>'));
+    h += step(5, "Tell your AIs to report here", '<p>Paste this into the instructions of each project you use, or into ' + ai.all + ':</p>' + copyBox("cxs-ai", aiPrompt()) +
         '<p>From then on every real step shows up here: what is running, what is done, and what is waiting on you.</p>') +
-      step(7, "Add the AI team and your computer", '<p>This part is for Windows. Paste this into a Claude chat that has Supabase. Claude gives you one line for your computer, and that line installs the AI team, the job line and the computer helper. It asks before each install.</p>' + copyBox("cxs-team", teamPrompt()) +
+      step(6, "Add the AI team and your computer", '<p>This part is for Windows. Paste this into a chat that has Supabase. ' + ai.n + ' gives you one line for your computer, and that line installs the AI team, the job line and the computer helper. It asks before each install.</p>' + copyBox("cxs-team", teamPrompt()) +
         '<p>After that, <b>Usage</b> shows how much of each AI is used and <b>Computers</b> shows your computer.</p>') +
-      step(8, "Optional: AI plugins and phone capture", '<p>Two small add-ons in Supabase. The <b>AI plugins</b> tab gives ChatGPT, Gemini, Cursor and others their own address into your Cortex notes. <b>Phone capture</b> (on the <b>Add a chat</b> page) lets a phone Shortcut save a note to your Cortex list, which your AIs can read. Paste this into a Claude chat that has the Supabase connector, and Claude installs both for you:</p>' + copyBox("cxs-fn", fnPrompt()) +
+      step(7, "Optional: AI plugins and phone capture", '<p>Two small add-ons in Supabase. The <b>AI plugins</b> tab gives ChatGPT, Gemini, Cursor and others their own address into your Cortex notes. <b>Phone capture</b> (on the <b>Add a chat</b> page) lets a phone Shortcut save a note to your Cortex list, which your AIs can read. Paste this into a chat that has Supabase, and ' + ai.n + ' installs both for you:</p>' + copyBox("cxs-fn", fnPrompt()) +
         '<p>Then open the <b>AI plugins</b> tab, pick an AI and tap <b>Make my address</b>. For your phone, open <b>Add a chat</b> and follow the phone capture card.</p>');
+    sheet.innerHTML = h;
   }
+  function useLink(pid, key){ var b = new Uint8Array(32); crypto.getRandomValues(b); set("cx-web", JSON.stringify({pid:pid, key:key, secret:Array.prototype.map.call(b, function(x){ return ("0" + x.toString(16)).slice(-2); }).join(""), ok:false})); reload(); }
   function open(){ sheet.classList.add("on"); scrim.classList.add("on"); render(); }
   function close(){ sheet.classList.remove("on"); scrim.classList.remove("on"); render(); }
   function reload(){ location.reload(); }
   scrim.addEventListener("click", close);
   document.addEventListener("keydown", function(e){ if (e.key === "Escape" && sheet.classList.contains("on")) close(); });
   document.addEventListener("click", function(e){
-    var b = e.target.closest("[data-cx],[data-cxcopy],[data-cxpick]"); if (!b) return;
+    var b = e.target.closest("[data-cx],[data-cxcopy],[data-cxpick],[data-cxmain]"); if (!b) return;
+    if (b.dataset.cxmain){ var y = sheet.scrollTop; set("cx-main", b.dataset.cxmain); render(); sheet.scrollTop = y; return; }
     if (b.dataset.cxcopy){ var t = document.getElementById(b.dataset.cxcopy).textContent; navigator.clipboard.writeText(t).then(function(){ b.textContent = "Copied"; }, function(){ b.textContent = "Select and copy"; }); return; }
     if (b.dataset.cxpick){ set("cx-pid", b.dataset.cxpick); set("cx-demo", null); reload(); return; }
     var a = b.dataset.cx;
     if (a === "open") open(); else if (a === "close") close();
     else if (a === "save"){ var v = document.getElementById("cxs-pid").value.trim().toLowerCase(); if (!/^[a-z0-9]{20}$/.test(v)){ b.textContent = "Needs 20 letters and numbers"; return; } set("cx-pid", v); set("cx-demo", null); reload(); }
     else if (a === "name"){ set("cx-name", document.getElementById("cxs-name").value.trim().slice(0, 40)); reload(); }
+    else if (a === "link"){ var q = /connect=([a-z0-9]{20})\.([A-Za-z0-9._-]{20,400})/.exec(document.getElementById("cxs-link").value); if (!q) { b.textContent = "That link isn't complete"; return; } useLink(q[1], q[2]); }
+    else if (a === "switch") useLink(WEB.other[0], WEB.other[1]);
+    else if (a === "forget"){ set("cx-web", null); set("cx-pid", null); set("cx-demo", null); reload(); }
+    else if (a === "mine"){ set("cx-demo", null); reload(); }
     else if (a === "demo"){ set("cx-demo", "1"); reload(); }
     else if (a === "find"){
       var out = document.getElementById("cxs-list"); out.innerHTML = '<p>Looking…</p>';
@@ -140,5 +185,5 @@
   function tabs(){ if (CX.demo) return; var L = null; try { L = JSON.parse(localStorage.getItem("cx-ais") || "null"); } catch(e){} if (L && !Array.isArray(L)) L = L.a || L.list; if (!Array.isArray(L) || !L.length) return;
     ["chatgpt", "gemini", "grok", "deepseek"].forEach(function(k){ var b = document.querySelector('#useg [data-u="' + k + '"]'); if (b) b.style.display = L.some(function(a){ return a.ai === k; }) ? "" : "none"; }); }
   setInterval(tabs, 3000); tabs();
-  render();
+  render(); if (WEB.other || (WEB.on && WEB.conf && !WEB.conf.ok)) open();
 })();

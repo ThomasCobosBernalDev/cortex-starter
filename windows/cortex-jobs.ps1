@@ -1,5 +1,5 @@
-# Cortex job runner for Windows: takes jobs from the job line in your own database and starts ChatGPT, DeepSeek or Grok on them,
-# one job per AI at a time. It uses no AI itself, so it goes on while Claude is at its limit or closed.
+# Cortex job runner for Windows: takes jobs from the job line in your own database and starts the other AIs on them,
+# one job per AI at a time. It uses no AI itself, so it goes on while your main AI is at its limit or closed.
 # A job that hits a 5-hour limit goes on by itself after the reset. Set up cortex-helper.ps1 first (same address and token).
 # Turn it on:   powershell -ExecutionPolicy Bypass -File cortex-jobs.ps1 -Install
 # Turn it off:  powershell -ExecutionPolicy Bypass -File cortex-jobs.ps1 -Uninstall
@@ -80,7 +80,7 @@ while ($true) {
     }
     # A result that can't be sent (no internet) stays here and is sent again.
     foreach ($o in @($waiting)) { $null = Ask-Cortex 'finish' $o; $waiting.Remove($o) }
-    $have = @(); if (Installed 'codex') { $have += 'chatgpt' }; if (Installed 'opencode') { $have += 'deepseek' }; if (Installed 'grok') { $have += 'grok' }
+    $have = @(); if (Installed 'codex') { $have += 'chatgpt' }; if (Installed 'claude') { $have += 'claude' }; if (Installed 'agy') { $have += 'gemini' }; if (Installed 'opencode') { $have += 'deepseek' }; if (Installed 'grok') { $have += 'grok' }
     $r = Ask-Cortex 'next' @{ running = @($running.Keys | ForEach-Object { [long]$_ }); have = $have }
     if (-not $r.ok) { Log "Cortex said no: $($r.error)" }
     foreach ($j in @($r.jobs)) {

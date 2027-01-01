@@ -13,7 +13,7 @@
 
   var projects = [
     {key:"cortex", name:"Cortex", color:"#4ee597", summary:"This dashboard and the AIs that report to it.", sort:1, home:"Claude app > Projects > Cortex"},
-    {key:"podcast", name:"Podcast", color:"#b69cff", summary:"Weekly show: research, script, edit, publish.", sort:10, home:"Claude app > Projects > Podcast"},
+    {key:"podcast", name:"Podcast", color:"#b69cff", summary:"Weekly show: research, script, edit, publish.", sort:10, home:"ChatGPT > Projects > Podcast"},
     {key:"store", name:"Online store", color:"#ffb86b", summary:"Product listings, orders and ad reports.", sort:20, home:"Claude Code on the Mac Mini"},
     {key:"thesis", name:"Thesis", color:"#7cc4ff", summary:"Literature review and chapter drafts.", sort:30, home:"Claude app > Projects > Thesis"},
     {key:"home-lab", name:"Home lab", color:"#ff8fb1", summary:"Backups, media server and small automations.", sort:40, home:"Scripts on the Mac Mini"},
@@ -21,10 +21,10 @@
     {key:"video", name:"Cooking channel", color:"#ff7a59", summary:"Two recipe videos a week, from idea to upload.", sort:12, home:"Claude Code on the Mac Mini"},
     {key:"game", name:"Puzzle game", color:"#4fd8e8", summary:"A small phone game: levels, art and playtests.", sort:14, home:"Claude Code on the MacBook"},
     {key:"studio", name:"Photo studio", color:"#f2c94c", summary:"Bookings, client galleries and invoices.", sort:22, home:"Claude app > Projects > Photo studio"},
-    {key:"newsletter", name:"Newsletter", color:"#6f9bff", summary:"Sunday issue: links, one essay, one chart.", sort:24, home:"Claude app > Projects > Newsletter"},
+    {key:"newsletter", name:"Newsletter", color:"#6f9bff", summary:"Sunday issue: links, one essay, one chart.", sort:24, home:"Grok > Projects > Newsletter"},
     {key:"novel", name:"Novel", color:"#e58cff", summary:"Second draft, one chapter at a time.", sort:32, home:"Claude app > Projects > Novel"},
-    {key:"travel", name:"Japan trip", color:"#ff9ecb", summary:"Route, bookings and a day by day plan.", sort:44, home:"Claude app > Projects > Japan trip"},
-    {key:"spanish", name:"Learning Spanish", color:"#5fe0b0", summary:"Daily practice, word lists and progress.", sort:46, home:"Claude app > Projects > Learning Spanish"},
+    {key:"travel", name:"Japan trip", color:"#ff9ecb", summary:"Route, bookings and a day by day plan.", sort:44, home:"Gemini app > Japan trip"},
+    {key:"spanish", name:"Learning Spanish", color:"#5fe0b0", summary:"Daily practice, word lists and progress.", sort:46, home:"ChatGPT > Projects > Learning Spanish"},
     {key:"garden", name:"Garden", color:"#b7e36a", summary:"Planting calendar and watering schedule.", sort:48, home:"Scripts on the Mac Mini"}
   ].map(function(p){ return Object.assign({alias:null, flow:null, hidden:false, updated_at:iso(NOW - 5 * M)}, p); });
   var B = function(id, t, d, col, row, tag, o){ return Object.assign({id:id, t:t, d:d, col:col, row:row, tag:tag}, o || {}); };
@@ -88,7 +88,7 @@
     N("cortex","main-chat","Main chat","running","Answering questions and handing out tasks",{ago:2, kind:"chat", model:"claude-opus-5-5", via:"app", sort:0}),
     N("cortex","helper","Mac helper","running","Sending Mac stats every 2 minutes",{ago:1, kind:"script", place:"mini", via:"script", ttlx:100}),
     N("podcast","research","Guest research","done","12 sources summarized",{ago:200, model:"claude-sonnet-5-5", via:"app", sort:10}),
-    N("podcast","script","Episode 14 script","waiting","Draft ready, waiting on you to pick a title",{ago:12, waiting_on:"you", waiting_since:iso(NOW - 42 * M), where_at:"Claude app > Projects > Podcast > Episode 14", via:"app", model:"claude-opus-5-5", sort:20, links:["research"]}),
+    N("podcast","script","Episode 14 script","waiting","Draft ready, waiting on you to pick a title",{ago:12, waiting_on:"you", waiting_since:iso(NOW - 42 * M), where_at:"ChatGPT > Projects > Podcast > Episode 14", via:"app", model:"claude-opus-5-5", sort:20, links:["research"]}),
     N("podcast","edit","Audio cleanup","running","Removing filler words, 60% through",{ago:3, place:"mini", kind:"script", via:"code", model:"claude-sonnet-5-5", sort:30, links:["script"]}),
     N("podcast","publish","Publish","scheduled","Goes out Friday 9 AM",{ago:600, kind:"routine", schedule:"Fridays 9 AM", next_run:at(9, 5), sort:40, links:["edit"]}),
     N("store","listings","New listings","running","Writing 48 product descriptions",{ago:6, model:"claude-sonnet-5-5", via:"code", place:"macbook", sort:10}),
@@ -258,5 +258,38 @@
     invalidate:function(){ return Promise.resolve(); },
     listTools:function(){ return Promise.resolve([]); }
   };
+  // The web version: outside Claude the page talks to your own database through public.cortex_page(), with a key that only this browser has.
+  var inClaude = !!(window.claude && window.claude.use), web = null;
+  if (!inClaude) {
+    var link = /[#&]connect=([a-z0-9]{20})\.([A-Za-z0-9._-]{20,400})/.exec(location.hash || "");
+    try { web = JSON.parse(LS("cx-web") || "null"); } catch(e){}
+    if (link) { try { history.replaceState(null, "", location.pathname + location.search); } catch(e){} }
+    var other = link && web && web.ok && web.pid !== link[1] ? [link[1], link[2]] : null;
+    if (link && !other && (!web || web.pid !== link[1] || web.key !== link[2])) {
+      var b = new Uint8Array(32); crypto.getRandomValues(b);
+      web = {pid:link[1], key:link[2], secret:Array.prototype.map.call(b, function(x){ return ("0" + x.toString(16)).slice(-2); }).join(""), ok:false};
+      try { localStorage.setItem("cx-web", JSON.stringify(web)); } catch(e){}
+    }
+    if (web && web.ok && pid !== web.pid) { try { localStorage.setItem("cx-pid", web.pid); localStorage.removeItem("cx-demo"); } catch(e){} pid = web.pid; wantDemo = false; document.documentElement.classList.remove("cx-demo", "cx-nopid"); }
+    if (!wantDemo && !(web && web.ok)) { wantDemo = true; document.documentElement.classList.add("cx-demo"); }
+  }
+  function webAsk(q){
+    return fetch("https://" + web.pid + ".supabase.co/rest/v1/rpc/cortex_page", {method:"POST", headers:{apikey:web.key, "Content-Type":"application/json"}, body:JSON.stringify({p_key:web.secret, p_sql:q})})
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){
+        if (j && j.ok) return {payload:j.rows};
+        if (j && j.error === "not paired") throw {code:"not_paired", message:"This browser isn't paired with your Cortex."};
+        throw {code:"web_" + r.status, message:(j && (j.message || j.error)) || "Your database didn't answer."};
+      }); });
+  }
+  var webMcp = web && web.ok ? {
+    callTool:function(server, tool, input){ return tool === "execute_sql" ? webAsk(input.query) : Promise.reject({code:"bad_request", message:"Only in Claude"}); },
+    watchTool:function(server, tool, input, handler){ if (tool !== "execute_sql") return function(){}; var go = function(){ if (document.hidden) return; webAsk(input.query).then(function(r){ handler({type:"data", result:{payload:r.payload, cache:{storedAt:Date.now()}}}); }, function(e){ handler({type:"error", error:e}); }); };
+      webMcp.again = go; var t = setInterval(go, 45000); document.addEventListener("visibilitychange", go); return function(){ clearInterval(t); }; },
+    invalidate:function(){ if (webMcp.again) webMcp.again(); return Promise.resolve(); },
+    listTools:function(){ return Promise.resolve([]); }
+  } : null;
+  window.CX_WEB = {on:!inClaude, conf:web, other:other, ask:webAsk, mcp:webMcp};
+  if (!inClaude) [["link", "rel", "apple-touch-icon", "href", "docs/icon.png"], ["link", "rel", "icon", "href", "docs/icon.png"], ["meta", "name", "apple-mobile-web-app-capable", "content", "yes"], ["meta", "name", "mobile-web-app-capable", "content", "yes"], ["meta", "name", "apple-mobile-web-app-title", "content", "Cortex"], ["meta", "name", "apple-mobile-web-app-status-bar-style", "content", "black-translucent"]].forEach(function(x){
+    var n = document.createElement(x[0]); n.setAttribute(x[1], x[2]); n.setAttribute(x[3], x[4]); document.head.appendChild(n); });
   window.CX_STARTER = {demo:wantDemo, pid:wantDemo ? "YOUR_PROJECT_ID" : pid, mcp:demoMcp, galaxy:GALAXY, name:LS("cx-name")};
 })();

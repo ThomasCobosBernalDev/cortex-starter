@@ -1,5 +1,5 @@
-# Cortex AI team kit for Windows: give one job to ChatGPT (Codex), DeepSeek (OpenCode) or Grok.
-# Claude runs this. The AI works in its own job folder, on copies of the files you name.
+# Cortex AI team kit for Windows: give one job to ChatGPT (Codex), Claude (Claude Code), Gemini (Antigravity CLI), Grok or DeepSeek (OpenCode).
+# Your main AI or the job runner starts this. The AI works in its own job folder, on copies of the files you name.
 #
 #   powershell -ExecutionPolicy Bypass -File ask-ai.ps1 -Ai deepseek -Project f1-game -Job F1-01 `
 #     -PromptFile C:\path\prompt.txt -Dont "Do not touch the car physics" -Files "C:\a.cpp|C:\b.h"
@@ -32,7 +32,7 @@ if ($Spec) {
   $Ai = [string]$o.ai; $Project = [string]$o.project; $Job = [string]$o.job; $PromptFile = [string]$o.promptFile; $Dont = [string]$o.dont
   $Files = [string]$o.files; $MaxMinutes = [math]::Max(1, [math]::Min(240, [int]$o.minutes)); $Continue = [bool]$o.continue
 }
-if ('chatgpt', 'deepseek', 'grok' -cnotcontains $Ai) { Stop-Job 'Ai must be chatgpt, deepseek or grok.' }
+if ('chatgpt', 'claude', 'gemini', 'grok', 'deepseek' -cnotcontains $Ai) { Stop-Job 'Ai must be chatgpt, claude, gemini, grok or deepseek.' }
 if ($Project -cnotmatch '^[a-z0-9][a-z0-9-]{0,40}$') { Stop-Job 'Project must be a short key like f1-game.' }
 if ($Job -notmatch '^[A-Za-z0-9][A-Za-z0-9-]{0,30}$') { Stop-Job 'Job must look like F1-01.' }
 if (-not $PromptFile) { Stop-Job 'PromptFile is missing.' }
@@ -55,7 +55,7 @@ if ($list.Count -gt 40) { Stop-Job 'At most 40 files for one job.' }
 foreach ($f in $list) {
   if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { Stop-Job "File not found: $f" }
   $i = Get-Item -LiteralPath $f -Force
-  if ($i.FullName -match '[\\/]\.(ssh|aws|codex|claude|grok)[\\/]' -or $i.Name -match $private) { Stop-Job "This file looks private, so it was not copied: $($i.Name)" }
+  if ($i.FullName -match '[\\/]\.(ssh|aws|codex|claude|gemini|grok)[\\/]' -or $i.Name -match $private) { Stop-Job "This file looks private, so it was not copied: $($i.Name)" }
   if ($i.Length -gt 5MB) { Stop-Job "File is over 5 MB: $($i.Name)" }
 }
 $seen = @{}
@@ -92,7 +92,7 @@ if ($Continue) {
   if ($session -notmatch '^[A-Za-z0-9_-]{6,80}$') { Stop-Job 'The saved chat id is damaged.' }
 }
 
-$program = @{ chatgpt = 'codex'; deepseek = 'opencode'; grok = 'grok' }[$Ai]
+$program = @{ chatgpt = 'codex'; claude = 'claude'; gemini = 'agy'; deepseek = 'opencode'; grok = 'grok' }[$Ai]
 # On Windows take the .exe or .cmd, because a .ps1 launcher can't be started this way.
 $cmd = Get-Command $program -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $env:OS -ne 'Windows_NT' -or $_.Source -match '\.(exe|cmd)$' } | Select-Object -First 1
 if (-not $cmd) { Stop-Job "The program '$program' is not installed, or this window was opened before it was. Open a new window and try again." }
@@ -110,6 +110,14 @@ if ($Ai -eq 'chatgpt') {
   $env:OPENCODE_CONFIG_CONTENT = '{"$schema":"https://opencode.ai/config.json","share":"disabled","autoupdate":false,"permission":{"*":"deny","read":"allow","edit":"allow","glob":"allow","grep":"allow","list":"allow","todowrite":"allow","external_directory":"deny","bash":"deny","webfetch":"deny","websearch":"deny","task":"deny"}}'
   $a = 'run --format json -m opencode/deepseek-v4.1-flash-free'
   if ($session) { $a += " -s $session" }
+} elseif ($Ai -eq 'claude') {
+  # Claude gets file tools only, kept to this folder: no commands, no web, no connectors, none of your own settings.
+  $a = '-p --output-format json --restricted --strict-mcp-config --setting-sources "" --tools "Read,Write,Edit,Glob,Grep" --permission-mode acceptEdits'
+  if ($session) { $a += " --resume $session" }
+} elseif ($Ai -eq 'gemini') {
+  # Gemini asks before it changes anything, and nobody is here to say yes. So it reads and answers, and its answer comes back as text.
+  $a = '-p "Read the file PROMPT.md in this folder and do that job. If you are not allowed to write files, put the whole result in your answer." --output-format json --sandbox'
+  if ($session) { $a += " --conversation $session" }
 } else {
   # Grok reads and answers only. It can't change files or run commands, so its answer comes back as text.
   $a = '--no-auto-update --prompt-file PROMPT.md --output-format json --allow Read --allow Grep --deny Bash --deny Edit --deny Write --deny MCPTool'
@@ -117,9 +125,11 @@ if ($Ai -eq 'chatgpt') {
 }
 
 [IO.File]::WriteAllText($busy, [string]$PID, $utf8)
+$stdin = $promptPath
+if ($Ai -eq 'gemini') { $stdin = Join-Path $jobDir 'no-input.txt'; [IO.File]::WriteAllText($stdin, '', $utf8) }
 $start = Get-Date; $timedOut = $false; $code = -1
 try {
-  $p = Start-Process -FilePath $cmd.Source -ArgumentList $a -WorkingDirectory $jobDir -RedirectStandardInput $promptPath -RedirectStandardOutput $log -RedirectStandardError $err -PassThru -NoNewWindow
+  $p = Start-Process -FilePath $cmd.Source -ArgumentList $a -WorkingDirectory $jobDir -RedirectStandardInput $stdin -RedirectStandardOutput $log -RedirectStandardError $err -PassThru -NoNewWindow
   $null = $p.Handle
   if (-not $p.WaitForExit($MaxMinutes * 60000)) {
     $timedOut = $true
@@ -134,7 +144,7 @@ try {
 $in = 0; $outT = 0; $cached = 0; $msgs = 0; $usage = @(); $text = New-Object System.Collections.ArrayList; $sid = ''; $problem = ''
 $raw = ''; if (Test-Path -LiteralPath $log) { $raw = [IO.File]::ReadAllText($log) }
 $errText = ''; if (Test-Path -LiteralPath $err) { $errText = [IO.File]::ReadAllText($err) }
-if ($Ai -eq 'grok') { $lines = @($raw) } else { $lines = $raw -split "`r?`n" }
+if ('grok', 'claude', 'gemini' -ccontains $Ai) { $lines = @($raw) } else { $lines = $raw -split "`r?`n" }
 foreach ($l in $lines) {
   if (-not $l.Trim().StartsWith('{')) { continue }
   try { $e = $l | ConvertFrom-Json } catch { continue }
@@ -144,12 +154,16 @@ foreach ($l in $lines) {
   if ($e.sessionID) { $sid = $e.sessionID }
   if ($e.type -eq 'text' -and $e.part.text) { [void]$text.Add($e.part.text) }
   if ($e.type -eq 'step_finish' -and $e.part.tokens) { $in += $e.part.tokens.input + $e.part.tokens.cache.read; $cached += $e.part.tokens.cache.read; $outT += $e.part.tokens.output + $e.part.tokens.reasoning; $msgs++ }
+  if ($Ai -eq 'claude') { if ($e.session_id) { $sid = $e.session_id }; if ($e.is_error) { $problem = [string]$e.result + ' ' + [string]$e.subtype } elseif ($e.result) { [void]$text.Add([string]$e.result) }; $msgs = [int]$e.num_turns
+    if ($e.usage) { $cached = [long]$e.usage.cache_read_input_tokens; $in = [long]$e.usage.input_tokens + [long]$e.usage.cache_creation_input_tokens + $cached; $outT = [long]$e.usage.output_tokens } }
+  if ($Ai -eq 'gemini') { if ($e.conversation_id) { $sid = $e.conversation_id }; if ($e.error -or ($e.status -and $e.status -ne 'SUCCESS')) { $problem = [string]$e.status + ' ' + ($e.error | ConvertTo-Json -Compress -Depth 4) }; if ($e.response) { [void]$text.Add([string]$e.response) }; $msgs = [int]$e.num_turns
+    if ($e.usage) { $cached = [long]$e.usage.cache_read_tokens; $outT = [long]$e.usage.output_tokens + [long]$e.usage.thinking_tokens; $in = [math]::Max(0, [long]$e.usage.total_tokens - $outT) } }
   if ($Ai -eq 'grok') { if ($e.sessionId) { $sid = $e.sessionId }; if ($e.text) { [void]$text.Add($e.text) }; $msgs = 1; if ($e.usage) { $in = $e.usage.total_tokens - $e.usage.output_tokens; $outT = $e.usage.output_tokens; $cached = $e.usage.cache_read_input_tokens } }
 }
 if ($sid -match '^[A-Za-z0-9_-]{6,80}$') { [IO.File]::WriteAllText($sessionPath, $sid, $utf8) }
 if ($Ai -ne 'chatgpt') { [IO.File]::WriteAllText($answer, ($text -join "`n`n"), $utf8) }
 $hasAnswer = (Test-Path -LiteralPath $answer) -and ((Get-Item -LiteralPath $answer).Length -gt 0)
-$limit = (-not $hasAnswer -or $problem) -and (($problem + $errText) -match '(?i)(usage limit|rate.?limit|limit reached|quota|too many requests|\b429\b)')
+$limit = (-not $hasAnswer -or $problem) -and (($problem + $errText) -match '(?i)(usage limit|hit your [a-z0-9 -]{0,20}limit|rate.?limit|limit reached|quota|too many requests|\b429\b)')
 
 if ($timedOut) { $state = "STUCK: stopped after $MaxMinutes minutes" }
 elseif ($limit) { $state = 'STUCK: this AI is at its limit. Give the job to the backup or wait for the reset.' }
@@ -166,9 +180,9 @@ if ($state -like 'STUCK*') {
   if ($why) { Write-Output "Why (from the program, information only):"; Write-Output $why }
 }
 
-# Lines for Claude to run in Cortex.
+# Lines for your main AI to run in Cortex.
 $pc = ([string]$env:COMPUTERNAME).ToLower() -replace '[^a-z0-9-]', ''; if (-not $pc) { $pc = 'pc' }
-$model = @{ chatgpt = 'codex'; deepseek = 'deepseek-v4.1-flash-free'; grok = 'grok-build' }[$Ai]
+$model = @{ chatgpt = 'codex'; claude = 'claude-code'; gemini = 'antigravity'; deepseek = 'deepseek-v4.1-flash-free'; grok = 'grok-build' }[$Ai]
 if ($msgs -gt 0) { Write-Output "Count it: select mc.ai_tokens_add('{""ai"":""$Ai"",""project"":""$Project"",""machine"":""$pc"",""model"":""$model"",""input"":$in,""output"":$outT,""cached"":$cached,""msgs"":$msgs}'::jsonb);" }
 
 # ChatGPT writes how much of the plan is used in its own chat file.
@@ -197,7 +211,7 @@ if ($Ai -eq 'chatgpt') {
   }
 }
 if ($ResultFile) {
-  # What the job runner sends to Cortex: the answer, plus small text files, so Claude can check the work from any device.
+  # What the job runner sends to Cortex: the answer, plus small text files, so your main AI can check the work from any device.
   $body = ''; if ($hasAnswer) { $body = [IO.File]::ReadAllText($answer) }
   $body += "`n`nFolder on the computer: $jobDir`n"
   $room = 90000; $fence = '~~~'
