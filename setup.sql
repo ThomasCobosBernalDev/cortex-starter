@@ -248,7 +248,7 @@ begin
   values (v_proj, v_node, left(coalesce(p->>'label', p->>'node'), 60),
           left(coalesce(p->>'kind','step'), 20), lower(left(coalesce(p->>'place','cloud'), 30)),
           v_state, v_detail, coalesce(v_links, '{}'),
-          least(greatest(coalesce((p->>'ttl')::int, 30), 2), 10080),
+          least(greatest(coalesce(nullif(p->>'ttl', '')::int, 30), 2), 10080),
           left(p->>'schedule', 120), v_next, left(p->>'model', 40),
           v_won, case when v_state in ('waiting','error') then now() end, v_parent, v_where, v_via)
   on conflict (project, key) do update set
@@ -257,7 +257,7 @@ begin
     place = coalesce(lower(left(p->>'place', 30)), mc.nodes.place),
     state = v_state, detail = coalesce(v_detail, mc.nodes.detail),
     links = coalesce(v_links, mc.nodes.links),
-    ttl_min = coalesce(least(greatest((p->>'ttl')::int, 2), 10080), mc.nodes.ttl_min),
+    ttl_min = case when nullif(p->>'ttl', '') is null then mc.nodes.ttl_min else least(greatest((p->>'ttl')::int, 2), 10080) end,
     schedule = coalesce(left(p->>'schedule', 120), mc.nodes.schedule),
     next_run = coalesce(v_next, mc.nodes.next_run),
     model = coalesce(left(p->>'model', 40), mc.nodes.model),
@@ -273,6 +273,11 @@ begin
   if v_old is null or v_old.state is distinct from v_state
      or (v_detail is not null and v_old.detail is distinct from v_detail) then
     insert into mc.events (project, node, state, detail) values (v_proj, v_node, v_state, v_detail);
+    -- habits that tick themselves are written down, so a streak outlives the event log
+    if v_state = 'done' then begin
+      insert into mc.habit_log (habit, day, src) select h.key, mc.today(), 'auto' from mc.habits h
+        where h.active and h.auto_re is not null and (v_proj || ':' || v_node || ' ' || coalesce(v_detail, '')) ~* h.auto_re on conflict do nothing;
+    exception when others then null; end; end if;
   end if;
   if random() < 0.02 then delete from mc.events where ts < now() - interval '35 days'; end if;
   return jsonb_build_object('ok', true, 'project', v_proj, 'node', v_node, 'state', v_state, 'waiting_on', v_won);
@@ -428,6 +433,15 @@ do $$ begin
 end $$;
 
 -- ---------- reading (what the dashboard and your AIs call) ----------
+-- when this plan week began (set with mc.settings week_reset)
+create or replace function mc.week_start(p timestamptz default now()) returns timestamptz
+language sql stable set search_path = '' as $$
+  with c as (select coalesce((select v from mc.config where k = 'week_reset'), 'thu 09:00') r),
+  o as (select (case lower(left((select r from c), 3)) when 'mon' then 0 when 'tue' then 1 when 'wed' then 2 when 'thu' then 3
+                 when 'fri' then 4 when 'sat' then 5 when 'sun' then 6 else 3 end) * interval '1 day'
+               + coalesce(nullif(split_part((select r from c), ' ', 2), '')::time, time '09:00')::interval off)
+  select ((date_trunc('week', (p at time zone mc.tz()) - (select off from o)) + (select off from o)) at time zone mc.tz())
+$$;
 create or replace function mc.alerts() returns text
 language sql stable security definer set search_path = '' as $$
   select coalesce(string_agg(a, E'\n'), '') from (
@@ -449,7 +463,7 @@ language sql stable security definer set search_path = '' as $$
         and n.updated_at > now() - interval '24 hours'
         and (n.snooze_until is null or n.snooze_until < now())
     union all select 'Weekly AI usage is at ' || round(pct) || '%'
-      from (select pct from mc.readings where ts > now() - interval '7 days' order by ts desc limit 1) x where pct >= 80
+      from (select pct from mc.readings where ts >= mc.week_start() order by ts desc limit 1) x where pct >= 80
   ) s;
 $$;
 
@@ -542,12 +556,18 @@ declare before text;
 begin
   n := 0; clean := t;
   before := clean; clean := regexp_replace(clean, '\m\d{3}-\d{2}-\d{4}\M', '[removed]', 'g'); if clean <> before then n := n + 1; end if;
-  -- two dates next to each other look like a card number, so dates are set aside first
+  -- dates look like parts of a card or account number, so they are set aside first
   clean := regexp_replace(clean, '\m((19|20)\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\M', E'\\1\x01\\3\x01\\4\x02', 'g');
-  before := clean; clean := regexp_replace(clean, '\m(\d[ -]?){12,18}\d\M', '[removed]', 'g'); if clean <> before then n := n + 1; end if;
-  clean := replace(replace(clean, E'\x01', '-'), E'\x02', '');
+  clean := regexp_replace(clean, '\m((19|20)\d\d)((0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01]))\M', E'\\1\x02\\3', 'g');
+  -- card numbers in groups; plain lists of numbers and years stay
+  before := clean; clean := regexp_replace(clean, '\m([3-6]\d|2[2-7])\d\d[ -]\d{4}[ -]\d{4}[ -]\d{1,7}\M|\m3\d{3}[ -]\d{6}[ -]\d{5}\M', '[removed]', 'g'); if clean <> before then n := n + 1; end if;
   before := clean; clean := regexp_replace(clean, '\m\d{8,}\M', '[removed]', 'g'); if clean <> before then n := n + 1; end if;
-  before := clean; clean := regexp_replace(clean, '(?i)((?:passwords?|passcode|passwd|verification[ _-]?code|api[ _-]?key|secret|(?:\m|_)(?:pin|otp))(?:\s+is\s+|["'']?\s*[:=]\s*["'']?))\S+', '\1[removed]', 'g'); if clean <> before then n := n + 1; end if;
+  clean := replace(replace(clean, E'\x01', '-'), E'\x02', '');
+  -- a name like "password", then : or = or "is", then the secret. Also in bold, in quotes and in JSON.
+  before := clean; clean := regexp_replace(clean, '(?i)((?:passwords?|passcode|passphrase|passwd|(?:\m|_)pwd|verification[ _-]?code|api[ _-]?key|secret(?:[ _-]?access)?(?:[ _-]?key)?|access[ _-]?token|(?:\m|_)(?:pin|otp))["''`*_]*(?:\s*[:=]|\s+is\s*:)\s*[*_`]*\s*)(?:"[^"\n]*"?|''[^''\n]*''?|[^\s"'']\S*)', '\1[removed]', 'g');
+  clean := regexp_replace(clean, '(?i)((?:passwords?|passcode|passphrase|passwd|verification[ _-]?code|api[ _-]?key|(?:\m|_)(?:pin|otp))["''`*_]*\s+is\s+)(?!(?:on|in|at|the|a|an|not|no|now|still|also|only|to|for|from|under|with|saved|kept|stored|set|wrong|right|correct|needed|required|missing|changed|safe|ok|that|what|where|when|too|very|long|short|same|different|your|my|his|her|their|our)\M)(?:"[^"\n]*"?|''[^''\n]*''?|[^\s"'']\S*)', '\1[removed]', 'g'); if clean <> before then n := n + 1; end if;
+  -- a password inside an address, like postgresql://user:password@host
+  before := clean; clean := regexp_replace(clean, '(\m[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@]*:)[^\s/@]+@', '\1[removed]@', 'g'); if clean <> before then n := n + 1; end if;
   before := clean; clean := regexp_replace(clean, '(?:\m|_)(?:sk|pk|rk)[-_][A-Za-z0-9_-]{16,}|sb_secret_[A-Za-z0-9_-]{10,}|sbp_[a-z0-9]{20,}|cx_[0-9a-f]{48}|gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|\mAKIA[0-9A-Z]{16}\M|\mAIza[A-Za-z0-9_-]{30,}|\mxox[a-z]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+', '[removed]', 'g'); if clean <> before then n := n + 1; end if;
 end $$;
 
@@ -667,14 +687,6 @@ end $$;
 
 -- The plan week. Claude plans reset weekly; set yours with
 -- select mc.settings('{"week_reset":"thu 09:00"}');  (day and local time)
-create or replace function mc.week_start(p timestamptz default now()) returns timestamptz
-language sql stable set search_path = '' as $$
-  with c as (select coalesce((select v from mc.config where k = 'week_reset'), 'thu 09:00') r),
-  o as (select (case lower(left((select r from c), 3)) when 'mon' then 0 when 'tue' then 1 when 'wed' then 2 when 'thu' then 3
-                 when 'fri' then 4 when 'sat' then 5 when 'sun' then 6 else 3 end) * interval '1 day'
-               + coalesce(nullif(split_part((select r from c), ' ', 2), '')::time, time '09:00')::interval off)
-  select ((date_trunc('week', (p at time zone mc.tz()) - (select off from o)) + (select off from o)) at time zone mc.tz())
-$$;
 
 create or replace function mc.runs(p_days integer default 7)
 returns table(project text, node text, runs bigint, minutes numeric)
@@ -730,7 +742,7 @@ language sql stable security definer set search_path = '' as $$
            from keys k left join r on r.project = k.project left join u on u.project = k.project
            left join m on m.project = k.project left join ev on ev.project = k.project),
   tot as (select sum(score) t from rows),
-  rd as (select pct, ts from mc.readings where ts > now() - interval '7 days' order by ts desc limit 1)
+  rd as (select pct, ts from mc.readings where ts >= mc.week_start() order by ts desc limit 1)
   select jsonb_build_object(
     'reading', (select to_jsonb(rd) from rd),
     'readings', coalesce((select jsonb_agg(jsonb_build_array(extract(epoch from ts)::bigint, pct) order by ts) from mc.readings where ts > now() - interval '21 days'), '[]'),
@@ -1171,14 +1183,26 @@ language sql stable security definer set search_path = '' as $$ select v from mc
 create or replace function mc.habit_done(p_key text, p_day date) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists(select 1 from mc.habit_log l where l.habit = p_key and l.day = p_day)
-      or exists(select 1 from mc.habits h join mc.events e on h.auto_re is not null
-                 and e.state = 'done' and (e.ts at time zone mc.tz())::date = p_day
-                 and (e.project||':'||e.node||' '||coalesce(e.detail,'')) ~* h.auto_re
-               where h.key = p_key)
 $$;
 
 -- Add or change a habit: select mc.habit_put('{"key":"walk","name":"Go for a walk"}');
 -- auto_re ticks it by itself when a matching step is reported done, e.g. "auto_re":"gym|workout".
+-- what is already in the event log counts for a habit that ticks itself
+create or replace function mc.habit_backfill(p_key text default null) returns void
+language sql security definer set search_path = '' as $$
+  insert into mc.habit_log (habit, day, src)
+  select distinct h.key, (e.ts at time zone mc.tz())::date, 'auto' from mc.habits h join mc.events e
+    on e.state = 'done' and (e.project||':'||e.node||' '||coalesce(e.detail,'')) ~* h.auto_re
+  where h.auto_re is not null and (p_key is null or h.key = p_key) on conflict do nothing;
+$$;
+do $$ begin
+  if not exists (select 1 from mc.config where k = 'fix_2027_01') then
+    begin perform mc.habit_backfill(); exception when others then null; end;
+    -- an older version set every repeated step to 2 minutes by mistake, so it looked dead
+    update mc.nodes set ttl_min = 30 where ttl_min = 2;
+    insert into mc.config (k, v) values ('fix_2027_01', now()::text);
+  end if;
+end $$;
 create or replace function mc.habit_put(p jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -1186,11 +1210,12 @@ begin
   insert into mc.habits(key,name,icon,sort,auto_re,active)
   values (p->>'key', left(coalesce(p->>'name',p->>'key'),60), p->>'icon', coalesce((p->>'sort')::int, 50), nullif(p->>'auto_re',''), coalesce((p->>'active')::boolean,true))
   on conflict (key) do update set
-    name = coalesce(left(excluded.name,60), mc.habits.name),
+    name = coalesce(left(p->>'name',60), mc.habits.name),
     icon = coalesce(p->>'icon', mc.habits.icon),
     auto_re = case when p ? 'auto_re' then nullif(p->>'auto_re','') else mc.habits.auto_re end,
     active = case when p ? 'active' then (p->>'active')::boolean else mc.habits.active end,
     sort = case when p ? 'sort' then (p->>'sort')::int else mc.habits.sort end;
+  if p ? 'auto_re' then perform mc.habit_backfill(p->>'key'); end if;
 end $$;
 
 create or replace function mc.habit_toggle(p_key text, p_day date default null) returns boolean
@@ -1304,7 +1329,7 @@ create table if not exists mc.ais (
   sort integer not null default 50, day_cap integer, updated_at timestamptz not null default now()
 );
 insert into mc.ais (ai, name, plan, on_team, sort, day_cap) values
-  ('claude','Claude','Pro',true,1,null), ('chatgpt','ChatGPT (and Codex)',null,false,2,null),
+  ('claude','Claude',null,true,1,null), ('chatgpt','ChatGPT (and Codex)',null,false,2,null),
   ('gemini','Gemini',null,false,3,null), ('grok','Grok',null,false,4,null),
   ('deepseek','DeepSeek (free, small jobs)','Free',false,5,200)
 on conflict (ai) do nothing;
@@ -1550,7 +1575,7 @@ language sql stable set search_path = '' as $$ select to_char(t at time zone mc.
 -- select mc.ai_job_add('{"project":"my-game","job":"G-01","ai":"deepseek","backup":"chatgpt","prompt":"...","dont":"...","files":["C:\\Games\\a.cpp"]}');
 create or replace function mc.ai_job_add(p jsonb) returns text
 language plpgsql security definer set search_path = '' as $$
-declare v_ai text := mc.ai_of(p->>'ai'); v_b text := mc.ai_of(p->>'backup'); v_pr text := lower(trim(p->>'project')); v_job text := upper(trim(p->>'job')); v_at timestamptz; v_seen timestamptz;
+declare v_ai text := mc.ai_of(p->>'ai'); v_b text := mc.ai_of(p->>'backup'); v_pr text := lower(trim(p->>'project')); v_job text := upper(trim(p->>'job')); v_at timestamptz; v_seen timestamptz; v_have text;
 begin
   if v_ai is null or v_ai not in ('claude','chatgpt','gemini','grok','deepseek') then raise exception 'ai must be claude, chatgpt, gemini, grok or deepseek'; end if;
   if v_b is not null and (v_b = v_ai or v_b not in ('claude','chatgpt','gemini','grok','deepseek')) then raise exception 'backup must be another AI: claude, chatgpt, gemini, grok or deepseek'; end if;
@@ -1568,9 +1593,11 @@ begin
   -- an older round of this job counts as looked at
   update mc.ai_jobs j set checked_at = now() where j.project = v_pr and j.job = v_job and j.state in ('done','failed') and j.checked_at is null;
   v_seen := (select c.v::timestamptz from mc.config c where c.k = 'jobs_seen');
+  v_have := (select c.v from mc.config c where c.k = 'jobs_have');
   return v_job || ' is in line for ' || v_ai || '. The answer is saved as a note named ' || v_job || ' READY or ' || v_job || ' STUCK.' ||
     case when v_seen is null then ' WARNING: no computer has asked for jobs yet, so set up the job runner first.'
-         when v_seen < now() - interval '10 minutes' then ' The computer last asked for jobs ' || mc.when_text(v_seen) || ', so it starts when the computer is on again.' else ' It starts within a minute or two.' end;
+         when v_seen < now() - interval '10 minutes' then ' The computer last asked for jobs ' || mc.when_text(v_seen) || ', so it starts when the computer is on again.' when v_have is not null and not (v_have::jsonb ? v_ai) then ' WARNING: that AI is not installed on the computer that does the jobs, so this waits. Use another AI, or paste the setup line there again.'
+         else ' It starts within a minute or two.' end;
 end $$;
 
 create or replace function mc.job_check(p_project text, p_job text) returns text
@@ -1644,7 +1671,7 @@ begin
   if length(body::text) > 400000 then return jsonb_build_object('ok', false, 'error', 'too big'); end if;
   if action = 'hello' then return jsonb_build_object('ok', true); end if;
   if action = 'next' then
-    insert into mc.config (k, v) values ('jobs_seen', now()::text) on conflict (k) do update set v = excluded.v;
+    insert into mc.config (k, v) values ('jobs_seen', now()::text), ('jobs_have', coalesce(body->'have', '[]')::text) on conflict (k) do update set v = excluded.v;
     select coalesce(array_agg(e::bigint), '{}') into v_run from jsonb_array_elements_text(coalesce(body->'running', '[]')) e;
     update mc.ai_jobs q set beat_at = now() where q.state = 'running' and q.id = any(v_run);
     -- the computer was restarted in the middle of a job: back in line, three times at most
@@ -1678,7 +1705,8 @@ begin
     v_state := body->>'state';
     if v_state = 'limit' and j.tries < 10 then
       v_at := coalesce((select max(u.resets_at) from mc.ai_usage u where u.ai = j.ai and u.pct >= 95 and u.resets_at > now()), now() + case when j.ai = 'deepseek' then interval '3 hours' else interval '1 hour' end) + interval '2 minutes';
-      if v_at > now() + interval '12 hours' and j.backup is not null and exists (select 1 from mc.ais a where a.ai = j.backup and a.on_team) then
+      if (v_at > now() + interval '12 hours' or (j.tries >= 3 and not exists (select 1 from mc.ai_usage u where u.ai = j.ai and u.pct >= 95 and u.resets_at > now())))
+         and j.backup is not null and exists (select 1 from mc.ais a where a.ai = j.backup and a.on_team) then
         update mc.ai_jobs q set state = 'queued', ai = j.backup, backup = null, resume = false, not_before = now(), note = j.ai || ' is out until ' || mc.when_text(v_at) || ', so ' || j.backup || ' got it' where q.id = j.id;
       else
         update mc.ai_jobs q set state = 'queued', not_before = v_at, at_limit = true, beat_at = now(), resume = coalesce((body->>'session')::boolean, false), note = 'stopped at a limit, goes on by itself ' || mc.when_text(v_at) where q.id = j.id;
@@ -1789,7 +1817,10 @@ begin
     where mc.vault_linkable(v.path, v.shelf) order by v.updated_at desc limit 3000;
   delete from mc.vault_links where true;
   -- a note that writes another note's path
-  insert into mc.vault_links (src, dst, why, weight) select a.path, b.path, 'mentions it', 3 from _n a join _n b on a.path <> b.path and strpos(a.content, b.path) > 0 on conflict do nothing;
+  insert into mc.vault_links (src, dst, why, weight)
+    with seen as (select distinct n.path, lower(m[1]) f from _n n, regexp_matches(n.content, '([^\s/()<>\[\]"''`,;:*|]+\.md)', 'gi') m),  -- the file names it writes, so not every pair has to be read
+    nm as (select path, lower(substring(path from '([^\s/()<>\[\]"''`,;:*|]+\.[mM][dD])$')) f from _n)
+    select a.path, b.path, 'mentions it', 3 from seen s join nm b on b.f = s.f and b.path <> s.path join _n a on a.path = s.path and strpos(a.content, b.path) > 0 on conflict do nothing;
   -- every note belongs to its project page
   insert into mc.vault_links (src, dst, why, weight) select n.path, 'projects/' || n.g || '.md', 'same project', 1 from _n n
     where n.path <> 'projects/' || n.g || '.md' and exists (select 1 from _n p where p.path = 'projects/' || n.g || '.md') on conflict do nothing;
@@ -1821,7 +1852,10 @@ begin
   if coalesce((select v::timestamptz from mc.config where k = 'links_at'), '2000-01-01') < greatest(now() - interval '6 hours', '2000-01-02')
      or (coalesce((select v::timestamptz from mc.config where k = 'links_at'), '2000-01-01') < now() - interval '3 minutes'
          and exists (select 1 from mc.vault where updated_at > (select v::timestamptz from mc.config where k = 'links_at'))) then
-    begin perform mc.vault_links_refresh(); exception when others then null; end;
+    begin perform mc.vault_links_refresh();
+    exception when query_canceled or others then  -- too slow this time: show the links it has, and try again later
+      insert into mc.config (k, v) values ('links_at', now()::text) on conflict (k) do update set v = excluded.v;
+    end;
   end if;
   with n as (select v.path p, left(v.title, 90) t, mc.vault_group(v.path, left(v.content, 200)) g,
       case when v.path like 'inbox/%' then 'job' when v.path like 'work/%' then 'file' else 'note' end k, extract(epoch from v.updated_at)::bigint as at,
@@ -1969,17 +2003,23 @@ $$;
 -- Which AI is your main one, the manager? select mc.main_set('chatgpt');   claude, chatgpt, gemini or grok
 create or replace function mc.main_set(p_ai text) returns text
 language plpgsql security definer set search_path = '' as $$
-declare v_new text := mc.ai_of(p_ai); v_old text := mc.main_ai(); v_now text;
+declare v_new text := mc.ai_of(p_ai); v_old text := mc.main_ai(); v_now text; v_note text := '';
 begin
   if v_new is null or v_new not in ('claude','chatgpt','gemini','grok') then raise exception 'main AI must be claude, chatgpt, gemini or grok'; end if;
   insert into mc.config (k, v) values ('main_ai', v_new) on conflict (k) do update set v = excluded.v;
   update mc.ais set on_team = true, updated_at = now() where ai = v_new;
+  -- Claude starts on the team. With another main AI and no sign of Claude it is taken off, so no job waits for it.
+  if v_old = 'claude' and v_new <> 'claude' and not exists (select 1 from mc.ai_usage where ai = 'claude') and not exists (select 1 from mc.ai_tokens where ai = 'claude')
+     and not exists (select 1 from mc.ai_jobs where ai = 'claude') and not exists (select 1 from mc.usage) then
+    update mc.ais set on_team = false, updated_at = now() where ai = 'claude';
+    v_note := ' Claude is off the team for now. Do you use it too? select mc.ai_set(''{"ai":"claude","on":true}'');';
+  end if;
   select content into v_now from mc.vault where path = 'ai-team.md';
   if v_now is null or btrim(v_now) = btrim(mc.team_rules(v_old)) then
     perform mc.vault_put(jsonb_build_object('path','ai-team.md','title','AI team','shelf','open','source','setup','content', mc.team_rules(v_new)));
-    return mc.ai_short(v_new) || ' is your main AI now, the manager of the team.';
+    return mc.ai_short(v_new) || ' is your main AI now, the manager of the team.' || v_note;
   end if;
-  return mc.ai_short(v_new) || ' is your main AI now. ai-team.md was changed by hand, so it was left as it is' || case when v_new = v_old then '.' else ': change the manager''s name in it from ' || mc.ai_short(v_old) || ' to ' || mc.ai_short(v_new) || '.' end;
+  return mc.ai_short(v_new) || ' is your main AI now. ai-team.md was changed by hand, so it was left as it is' || case when v_new = v_old then '.' else ': change the manager''s name in it from ' || mc.ai_short(v_old) || ' to ' || mc.ai_short(v_new) || '.' end || v_note;
 end $$;
 do $seed$ begin
 if not exists (select 1 from mc.vault where path = 'ai-team.md') then
@@ -2023,7 +2063,7 @@ language plpgsql security definer set search_path = '' as $$
 declare n int;
 begin
   delete from mc.page_keys where hash in (select x.hash from (select k.hash, row_number() over (order by k.created_at) nr from mc.page_keys k) x where p_nr is null or x.nr = p_nr);
-  get diagnostics n = row_count; return n || ' page(s) turned off';
+  get diagnostics n = row_count; return n || ' page(s) turned off' || coalesce((select '. These AI plugin addresses still work: ' || string_agg(ai, ', ') || '. If one was made on that device, turn it off with select mc.ai_key_set(''NAME'', ''off'');' from mc.ai_keys where level <> 'off'), '');
 end $$;
 create or replace function mc.page_ok(p_key text) returns boolean
 language plpgsql security definer set search_path = '' as $$
@@ -2049,7 +2089,7 @@ do $$ declare f record; begin
   end loop;
   for f in select p.oid::regprocedure sig, p.proname nm from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'mc' loop
-    execute format(case when f.nm in ('page_pair','page_list','page_off','device_pair','device_off','new_device_token','ai_job_add','main_set') then 'revoke all on function %s from cortex_page' else 'grant execute on function %s to cortex_page' end, f.sig);
+    execute format(case when f.nm in ('page_pair','page_list','page_off','device_pair','device_off','new_device_token','ai_job_add','main_set','capture_key') then 'revoke all on function %s from cortex_page' else 'grant execute on function %s to cortex_page' end, f.sig);
   end loop;
 end $$;
 drop policy if exists cortex_page_read on mc.vault;

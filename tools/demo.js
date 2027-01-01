@@ -1,4 +1,4 @@
-// Cortex starter: demo data and setup. Injected ahead of the dashboard's own script by tools/sanitize.py.
+// Cortex starter: demo data and setup. This is already inside index.html.
 // Everything here is made up. No real person, project or device.
 (function(){
   "use strict";
@@ -263,8 +263,12 @@
   if (!inClaude) {
     var link = /[#&]connect=([a-z0-9]{20})\.([A-Za-z0-9._-]{20,400})/.exec(location.hash || "");
     try { web = JSON.parse(LS("cx-web") || "null"); } catch(e){}
-    if (link) { try { history.replaceState(null, "", location.pathname + location.search); } catch(e){} }
-    var other = link && web && web.ok && web.pid !== link[1] ? [link[1], link[2]] : null;
+    // An icon on a phone's Home Screen starts with nothing saved, so the address keeps the two public values.
+    if (!link && !web) link = /[?&]connect=([a-z0-9]{20})\.([A-Za-z0-9._-]{20,400})/.exec(location.search || "");
+    var keep = web && web.ok ? web : null;
+    try { history.replaceState(null, "", location.pathname + (keep ? "?connect=" + keep.pid + "." + keep.key : "") + (link ? "" : location.hash)); } catch(e){}
+    // A link never connects by itself: the person says yes first, because anyone can make a link.
+    var other = link && (!web || web.pid !== link[1]) ? [link[1], link[2]] : null;
     if (link && !other && (!web || web.pid !== link[1] || web.key !== link[2])) {
       var b = new Uint8Array(32); crypto.getRandomValues(b);
       web = {pid:link[1], key:link[2], secret:Array.prototype.map.call(b, function(x){ return ("0" + x.toString(16)).slice(-2); }).join(""), ok:false};
@@ -273,6 +277,14 @@
     if (web && web.ok && pid !== web.pid) { try { localStorage.setItem("cx-pid", web.pid); localStorage.removeItem("cx-demo"); } catch(e){} pid = web.pid; wantDemo = false; document.documentElement.classList.remove("cx-demo", "cx-nopid"); }
     if (!wantDemo && !(web && web.ok)) { wantDemo = true; document.documentElement.classList.add("cx-demo"); }
   }
+  // Saved copies belong to one database. The demo or another Cortex starts clean, so numbers never mix.
+  try {
+    var scope = wantDemo ? "demo" : pid;
+    if (localStorage.getItem("cx-scope") !== scope) {
+      Object.keys(localStorage).forEach(function(k){ if (/^(cx-ais|cx-aitok|cx-allv|cx-gx|cx-brainxd|mc-hist|mc-up|mc-uh|mc-uweeks|mc-vault|mc[.-]arts)/.test(k)) localStorage.removeItem(k); });
+      localStorage.setItem("cx-scope", scope);
+    }
+  } catch(e){}
   function webAsk(q){
     return fetch("https://" + web.pid + ".supabase.co/rest/v1/rpc/cortex_page", {method:"POST", headers:{apikey:web.key, "Content-Type":"application/json"}, body:JSON.stringify({p_key:web.secret, p_sql:q})})
       .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){

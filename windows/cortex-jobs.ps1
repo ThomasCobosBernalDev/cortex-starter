@@ -100,19 +100,27 @@ while ($true) {
     }
     # A result that can't be sent (no internet) stays here and is sent again.
     # One that Cortex itself refuses five times is sent as failed, so it can't hold up the others.
+    $off = $false
     foreach ($o in @($waiting)) {
-      try { $null = Ask-Cortex 'finish' $o; $waiting.Remove($o) }
+      $no = [int]$o.refused
+      try {
+        $a = Ask-Cortex 'finish' $o
+        if ($a.ok -or $a.error -eq 'not running') { $waiting.Remove($o); continue }
+        if ($a.error -eq 'bad token') { $off = $true; break }
+        Log "Cortex refused the result of job $($o.id): $($a.error)"; $no = [math]::Max(5, $no + 1)
+      }
       catch {
         $http = 0; if ($_.Exception.Response) { $http = [int]$_.Exception.Response.StatusCode }
         if ($http -notin 400, 413, 422) { throw }  # no internet or Supabase is busy: keep it and try again
-        $no = [int]$o.refused + 1; $o | Add-Member -NotePropertyName refused -NotePropertyValue $no -Force
+        $no++; $o | Add-Member -NotePropertyName refused -NotePropertyValue $no -Force
         Log "could not send job $($o.id): $($_.Exception.Message)"
-        if ($no -eq 5) { $i = $waiting.IndexOf($o); $waiting[$i] = New-Object PSObject -Property @{ id = $o.id; state = 'failed'; result = ''; note = 'The result could not be saved in Cortex. It is still in the AI Jobs folder on the computer.'; refused = 5 } }
-        elseif ($no -gt 10) { $waiting.Remove($o) }
       }
+      if ($no -eq 5) { $i = $waiting.IndexOf($o); $waiting[$i] = New-Object PSObject -Property @{ id = $o.id; state = 'failed'; result = ''; note = 'The result could not be saved in Cortex. It is still in the AI Jobs folder on the computer.'; refused = 5 } }
+      elseif ($no -gt 10) { $waiting.Remove($o) }
     }
+    if ($off) { throw 'this computer is turned off in Cortex. Results are kept until the setup line is pasted again' }
     $have = @(); if (Installed 'codex') { $have += 'chatgpt' }; if (Installed 'claude') { $have += 'claude' }; if (Installed 'agy') { $have += 'gemini' }; if (Installed 'opencode') { $have += 'deepseek' }; if (Installed 'grok') { $have += 'grok' }
-    $r = Ask-Cortex 'next' @{ running = @($running.Keys | ForEach-Object { [long]$_ }); have = $have }
+    $r = Ask-Cortex 'next' @{ running = @(@($running.Keys) + @($waiting | ForEach-Object { $_.id }) | ForEach-Object { [long]$_ }); have = $have }
     if (-not $r.ok) { Log "Cortex said no: $($r.error)" }
     foreach ($j in @($r.jobs)) {
       if (-not $j) { continue }

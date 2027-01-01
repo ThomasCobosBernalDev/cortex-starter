@@ -188,7 +188,7 @@ Open the dashboard and tap **Set up** in the bar at the bottom. Pick your main A
 2. **Add the tables**: in Supabase, open **SQL Editor**, paste [`setup.sql`](setup.sql), click **Run**.
 3. **Connect Supabase to your AI** (see your guide in [`start/`](start)).
 4. **Connect the dashboard.** In Claude: open the [shared page](https://claude.ai/artifact/Ej1x8dGjrTx34Y5cWhbAwe), tap **Make your own**, then **Find my projects**. Anywhere else: open the web page with your own connect link and pair it.
-5. **Tell your AIs to report** with the text in [`AI_INSTRUCTIONS.md`](AI_INSTRUCTIONS.md), and say who the manager is: `select mc.main_set('chatgpt');`
+5. **Tell your AIs to report** with the text in [`AI_INSTRUCTIONS.md`](AI_INSTRUCTIONS.md), say who the manager is: `select mc.main_set('chatgpt');`, and set your time zone and name: `select mc.settings('{"timezone":"America/Chicago","owner_name":"Dana"}');`
 6. **Windows: add the AI team and your computer.** Your AI gives you one line for PowerShell. It runs [`windows/setup.ps1`](windows/setup.ps1), which asks before each install.
 7. **Optional: AI plugins and phone capture**, two small Supabase functions: [`cortex-mcp`](supabase/functions/cortex-mcp/index.ts) and [`cortex-capture`](supabase/functions/cortex-capture/index.ts).
 

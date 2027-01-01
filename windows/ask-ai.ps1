@@ -152,7 +152,7 @@ try {
 # Read the log: chat id, answer text and tokens.
 $in = 0; $outT = 0; $cached = 0; $msgs = 0; $usage = @(); $text = New-Object System.Collections.ArrayList; $sid = ''; $problem = ''
 $raw = ''; if (Test-Path -LiteralPath $log) { $raw = [IO.File]::ReadAllText($log) }
-$errText = ''; if (Test-Path -LiteralPath $err) { $errText = [IO.File]::ReadAllText($err) }
+$errText = ''; if (Test-Path -LiteralPath $err) { $errText = [IO.File]::ReadAllText($err).Replace([string][char]0, '') }
 $raw = $raw.Replace([string][char]0, ''); if ('grok', 'claude', 'gemini' -ccontains $Ai) { $lines = @($raw) } else { $lines = $raw -split "`r?`n" }
 foreach ($l in $lines) {
   if (-not $l.Trim().StartsWith('{')) { continue }
@@ -222,6 +222,7 @@ if ($Ai -eq 'chatgpt') {
 if ($ResultFile) {
   # What the job runner sends to Cortex: the answer, plus small text files, so your main AI can check the work from any device.
   $body = ''; if ($hasAnswer) { $body = [IO.File]::ReadAllText($answer) }
+  if ($body.Length -gt 120000) { $body = $body.Substring(0, 120000) + "`n`n(The rest of this long answer is in ANSWER.md on the computer.)" }
   $body += "`n`nFolder on the computer: $jobDir`n"
   $room = 90000; $fence = '~~~'
   foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $jobDir 'out') -Recurse -File | Sort-Object Length | Select-Object -First 60)) {
