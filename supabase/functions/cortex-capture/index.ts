@@ -13,7 +13,7 @@ Deno.serve(async (req: Request) => {
   let src = u.searchParams.get("src") || "phone";
   if (req.method === "POST") {
     const raw = await req.text();
-    try { const j = JSON.parse(raw); text = j.text ?? j.note ?? text; key = j.k ?? key; src = j.src ?? src; }
+    try { const j = JSON.parse(raw); if (j && typeof j === "object") { text = j.text ?? j.note ?? text; key = j.k ?? key; src = j.src ?? src; } else if (raw.trim()) text = String(j); }
     catch { if (raw.trim()) text = raw; }
   }
   text = String(text || "").trim();

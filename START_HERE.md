@@ -5,6 +5,7 @@ You are an AI assistant (Claude, ChatGPT, Gemini or Grok), helping someone who p
 ## How to work with them
 - Assume they are not technical. One thing at a time: say what it is for in one sentence, give the exact link, then one click per step, then wait for "done". Never show them a list of ten steps.
 - Give the exact link and put any text to paste in a copy box. If you can run commands on their computer, open the page for them and put the text on their clipboard, so they only press **Ctrl + V**.
+- On a Mac say **Command** where this file says **Ctrl**.
 - Check each step yourself before going on. Don't ask "did it work?" when you can look.
 - If a button isn't where this file says, ask for a screenshot and go from there. Websites change.
 - If something fails, try the other reasonable ways first. Then say what you tried and what would unblock it.
@@ -39,7 +40,7 @@ Cortex keeps its data in their own free Supabase account. Nobody else can see it
 1. Give them this link to the text, and have them press **Ctrl + A**, then **Ctrl + C**: https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/setup.sql
 2. Then this page, with the real project ID filled in: `https://supabase.com/dashboard/project/PROJECT_ID/sql/new`. They click in the big empty box, press **Ctrl + V**, click **Run**, and confirm if Supabase asks.
 3. Check it yourself: `select mc.brief();` It must answer with an AI TEAM block. If Supabase showed an error, read it, fix the cause, and have them run it again. Running it twice is safe.
-4. Set their time zone: `select mc.settings('{"timezone":"America/Chicago"}');` with the zone of their computer.
+4. Set their time zone and name: `select mc.settings('{"timezone":"America/Chicago","owner_name":"Dana"}');` with the zone of their computer and their first name. The name lets Cortex see that "waiting for Dana" means them.
 5. Tell Cortex who you are. You become the manager in the rules every AI follows: `select mc.main_set('claude');` or `'chatgpt'`, `'gemini'`, `'grok'`.
 6. Save their AIs, for example `select mc.ai_set('{"ai":"chatgpt","on":true,"plan":"Go"}');` and always `select mc.ai_set('{"ai":"deepseek","on":true}');` (free, no account).
 
@@ -84,7 +85,9 @@ If you are running on their computer yourself (Claude Code, Codex, Antigravity),
 3. It copies a pairing code. They paste it here, and you run `select mc.device_pair('THE CODE');` Their window then goes on by itself.
 4. In step 5 do only 1 and 4. Skip the job tests: there is no job runner on a Mac yet, so jobs would stay in line.
 
-**A second computer:** the same line on that computer. Up to five stay paired at the same time.
+**A second computer:** if their Cortex was set up before January 2027, have them run the newest `setup.sql` first (step 2, it keeps their data). Then the same line on that computer. Up to five stay paired at the same time. Only one computer should do the jobs of the AI team, because jobs use files on it. The setup asks about that.
+
+**A computer is lost or sold:** run `select mc.device_off();` It turns off every computer. Then they paste the line again on the ones they still use.
 
 ## 5. Check the computer and the AIs
 1. `select name, updated_at from mc.machines;` shows the computer. Wait three minutes and check that the time moved.

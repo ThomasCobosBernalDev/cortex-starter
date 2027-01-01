@@ -160,7 +160,7 @@
   var apiDays = []; for (var d = 13; d >= 0; d--) apiDays.push({d:iso(NOW - d * DAY).slice(0, 10), cost:+(0.6 + Math.abs(Math.sin(d)) * 1.8).toFixed(4), calls:40 + d * 3});
   var usage = {reading:{ts:iso(NOW - 3 * H), pct:83}, readings:readings, total_minutes:4200, split:"activity", projects:upro,
     api:[{project:"store", model:"claude-sonnet-5-5", input:2.1e6, output:6.4e5, calls:610},{project:"podcast", model:"claude-haiku-5-5", input:4.2e5, output:1.1e5, calls:180}],
-    alltime:alltime, code:code, reg:reg, reg_pct:83, reg_since:iso(NOW - 4 * DAY), duet:[], duet_src:"threads", duet_ts:null, credit:null, credits:[],
+    alltime:alltime, code:code, reg:reg, reg_pct:83, reg_since:iso(NOW - 7 * DAY + 13 * H), duet:[], duet_src:"threads", duet_ts:null, credit:null, credits:[],
     api_hist:{days:apiDays, month:21.4, since:apiDays[0].d, total:21.4, last30:21.4, months:[{m:month, cost:21.4, calls:790}],
       sources:[{source:"store-bot", project:"store", model:"claude-sonnet-5-5", calls:610, tokens:2.7e6, cost:15.1, priced:true, note:null},{source:"podcast-notes", project:"podcast", model:"claude-haiku-5-5", calls:180, tokens:5.3e5, cost:6.3, priced:true, note:null}],
       unpriced:false, billed_through:iso(NOW - DAY).slice(0, 10)}};

@@ -17,11 +17,13 @@ fi
 
 if [ "$1" = "--install" ]; then
   NEWURL="$2"; NEWKEY="$3"
-  if ! [[ "$NEWURL" =~ ^https://[a-z0-9]{20}\.supabase\.co$ && "$NEWKEY" =~ ^[A-Za-z0-9._-]{20,400}$ ]]; then
+  if ! [[ "$NEWURL" =~ ^https://[a-z0-9]{20}\.supabase\.co$ && "$NEWKEY" =~ ^[A-Za-z0-9._-]{20,}$ ]]; then
     echo 'The line was not complete. Go back to your AI chat, copy the whole line and paste it again.'; exit 2
   fi
   mkdir -p "$DIR" "$HOME/Library/LaunchAgents"
   URL=''; TOKEN=''; ID=''; [ -f "$CONF" ] && . "$CONF"
+  # an older copy kept its name in the script itself: keep it, so this Mac doesn't show up twice
+  [ -n "$ID" ] || ! [ -f "$ME" ] || [ "$0" -ef "$ME" ] || ID=$(sed -n "s/^ID='\([a-z0-9-]*\)'.*/\1/p" "$ME" | head -1)
   [ "$URL" = "$NEWURL" ] || TOKEN=''
   URL="$NEWURL"; KEY="$NEWKEY"
   [ -n "$TOKEN" ] || TOKEN=$(openssl rand -hex 32)

@@ -129,7 +129,10 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   }
   if (-not $ok) { Write-Host 'No answer from Cortex yet. Paste the same line again when your AI says it is paired.'; return }
   & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'cortex-helper.ps1') -Install -Url $Url -Key $Key -Token $token | Out-Host; $bad = @(); if ($LASTEXITCODE -ne 0) { $bad += 'the computer helper' }
-  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'cortex-jobs.ps1') -Install | Out-Host; if ($LASTEXITCODE -ne 0) { $bad += 'the job runner' }
+  # Jobs use files on this computer, so only one computer should take them.
+  if (Yes 'Should your AI team do its jobs on this computer? Yes, unless another computer already does that.') {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'cortex-jobs.ps1') -Install | Out-Host; if ($LASTEXITCODE -ne 0) { $bad += 'the job runner' }
+  } else { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'cortex-jobs.ps1') -Uninstall | Out-Host }
   Write-Host ''
   if ($bad.Count) { Write-Host "Almost done, but this part did not start: $($bad -join ' and '). Take a screenshot of this window and send it to your AI chat. Pasting the same line again is safe." -ForegroundColor Yellow; return }
   Write-Host 'Done. You can close this window and go back to your AI chat.' -ForegroundColor Green

@@ -96,7 +96,7 @@ Connect them too. You paste one text into each project. It brings what the proje
 | --- | --- | --- | --- | --- |
 | Can be your main AI | Yes | Yes | Yes | Yes |
 | Takes jobs in the background (Windows) | Yes | Yes | Answers in text only | Answers in text only |
-| Usage is read by itself | Yes | Yes | You tell it the number | You tell it the number |
+| Usage is read by itself (on Windows) | Yes | Yes | You tell it the number | You tell it the number |
 | Your Cortex on the phone | Claude app, web page, iPhone widget | Web page on the Home Screen | Web page on the Home Screen | Web page on the Home Screen |
 | Strong at | Planning, long work, working inside your programs | Code, pictures, scheduled tasks | Gmail, Calendar, long files and videos | Live news and X |
 
@@ -109,7 +109,7 @@ Cortex is free, and Supabase has a free plan that is enough for it. You only pay
 ## Is it safe?
 
 - Your data sits in your own database. The kit sends nothing to its maker.
-- A browser or computer only gets in after you pair it with a code, and you can turn each one off.
+- A browser or computer only gets in after you pair it with a code, and you can turn them off: a browser with `mc.page_off`, all computers at once with `mc.device_off`.
 - Your AIs are told to ask you before they send, pay, post or delete anything.
 - It is built to keep passwords, card numbers and keys out. Still, don't put them in.
 - An AI that is connected to Supabase can reach what is in your Supabase account. If you keep other projects there, use a separate account for Cortex.
@@ -243,7 +243,7 @@ ChatGPT Free and Go: OpenAI's pricing page lists Codex in the desktop app only, 
 
 ## Start over
 
-In the Supabase SQL Editor run `drop schema mc cascade; drop function if exists public.cortex_ping(text, jsonb), public.cortex_mcp(text, text, jsonb), public.cortex_capture(text, text, text), public.cortex_jobs(text, text, jsonb), public.cortex_page(text, text);` then run `setup.sql` again. To remove the Mac helper: `bash ~/Cortex/cortex-helper.sh --uninstall`. To remove the Windows helper: `powershell -ExecutionPolicy Bypass -File cortex-helper.ps1 -Uninstall`.
+In the Supabase SQL Editor run `drop schema mc cascade; drop function if exists public.cortex_ping(text, jsonb), public.cortex_mcp(text, text, jsonb), public.cortex_capture(text, text, text), public.cortex_jobs(text, text, jsonb), public.cortex_page(text, text);` then run `setup.sql` again. To remove the Mac helper: `bash ~/Cortex/cortex-helper.sh --uninstall` (set up before January 2027: `launchctl unload ~/Library/LaunchAgents/com.cortex.helper.plist; rm ~/Library/LaunchAgents/com.cortex.helper.plist`). To remove the Windows job runner and helper, paste both lines into PowerShell: `powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Cortex\cortex-jobs.ps1" -Uninstall` and `powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Cortex\cortex-helper.ps1" -Uninstall`.
 
 ## License
 

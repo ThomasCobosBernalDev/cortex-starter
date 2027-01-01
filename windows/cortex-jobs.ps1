@@ -99,7 +99,18 @@ while ($true) {
       [void]$waiting.Add($o); $running.Remove($id); Log "$($j.name): $($o.state)"
     }
     # A result that can't be sent (no internet) stays here and is sent again.
-    foreach ($o in @($waiting)) { $null = Ask-Cortex 'finish' $o; $waiting.Remove($o) }
+    # One that Cortex itself refuses five times is sent as failed, so it can't hold up the others.
+    foreach ($o in @($waiting)) {
+      try { $null = Ask-Cortex 'finish' $o; $waiting.Remove($o) }
+      catch {
+        $http = 0; if ($_.Exception.Response) { $http = [int]$_.Exception.Response.StatusCode }
+        if ($http -notin 400, 413, 422) { throw }  # no internet or Supabase is busy: keep it and try again
+        $no = [int]$o.refused + 1; $o | Add-Member -NotePropertyName refused -NotePropertyValue $no -Force
+        Log "could not send job $($o.id): $($_.Exception.Message)"
+        if ($no -eq 5) { $i = $waiting.IndexOf($o); $waiting[$i] = New-Object PSObject -Property @{ id = $o.id; state = 'failed'; result = ''; note = 'The result could not be saved in Cortex. It is still in the AI Jobs folder on the computer.'; refused = 5 } }
+        elseif ($no -gt 10) { $waiting.Remove($o) }
+      }
+    }
     $have = @(); if (Installed 'codex') { $have += 'chatgpt' }; if (Installed 'claude') { $have += 'claude' }; if (Installed 'agy') { $have += 'gemini' }; if (Installed 'opencode') { $have += 'deepseek' }; if (Installed 'grok') { $have += 'grok' }
     $r = Ask-Cortex 'next' @{ running = @($running.Keys | ForEach-Object { [long]$_ }); have = $have }
     if (-not $r.ok) { Log "Cortex said no: $($r.error)" }
