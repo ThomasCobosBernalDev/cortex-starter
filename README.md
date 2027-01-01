@@ -114,6 +114,10 @@ Cortex is free, and Supabase has a free plan that is enough for it. You only pay
 - It is built to keep passwords, card numbers and keys out. Still, don't put them in.
 - An AI that is connected to Supabase can reach what is in your Supabase account. If you keep other projects there, use a separate account for Cortex.
 
+### Stop the AI companies from training on your chats
+
+ChatGPT, Claude, Gemini and Grok can use your chats to improve their models unless you turn that off. It is free and takes about a minute for each: [**the exact clicks for every one**](PRIVACY.md).
+
 ## See it
 
 Everything in the pictures is made-up sample data in the **Space** look. Pick a look with the palette button at the top.
@@ -227,6 +231,7 @@ ChatGPT Free and Go: OpenAI's pricing page lists Codex in the desktop app only, 
 - `start/`: one guide for each main AI, with the two things to paste.
 - `START_HERE.md`: what your AI reads to set everything up.
 - `CONNECT_A_PROJECT.md`: the text that brings in a project you already have.
+- `PRIVACY.md`: how to stop AI companies from training on your chats.
 - `EXTRAS.md`: phone, alerts, widgets, schedules and more, with prompts.
 - `AI_INSTRUCTIONS.md`: the text that makes every chat use your Cortex.
 - `index.html`: the dashboard, for Claude and as a web page.

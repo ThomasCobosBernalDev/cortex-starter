@@ -154,7 +154,13 @@
       step(6, "Add the AI team and your computer", '<p>This part is for Windows. Paste this into a chat that has Supabase. ' + ai.n + ' gives you one line for your computer, and that line installs the AI team, the job line and the computer helper. It asks before each install.</p>' + copyBox("cxs-team", teamPrompt()) +
         '<p>After that, <b>Usage</b> shows how much of each AI is used and <b>Computers</b> shows your computer.</p>') +
       step(7, "Optional: AI plugins and phone capture", '<p>Two small add-ons in Supabase. The <b>AI plugins</b> tab gives ChatGPT, Gemini, Cursor and others their own address into your Cortex notes. <b>Phone capture</b> (on the <b>Add a chat</b> page) lets a phone Shortcut save a note to your Cortex list, which your AIs can read. Paste this into a chat that has Supabase, and ' + ai.n + ' installs both for you:</p>' + copyBox("cxs-fn", fnPrompt()) +
-        '<p>Then open the <b>AI plugins</b> tab, pick an AI and tap <b>Make my address</b>. For your phone, open <b>Add a chat</b> and follow the phone capture card.</p>');
+        '<p>Then open the <b>AI plugins</b> tab, pick an AI and tap <b>Make my address</b>. For your phone, open <b>Add a chat</b> and follow the phone capture card.</p>') +
+      step(8, "Stop AI companies from training on your chats", '<p>They can use what you type to improve their models unless you turn that off. It is free, and everything keeps working.</p>' + ol([
+        '<b>ChatGPT:</b> open ' + A("https://chatgpt.com", "chatgpt.com") + ', click your name, <b>Settings</b>, <b>Data controls</b>, and turn off <b>Improve the model for everyone</b>.',
+        '<b>Claude:</b> open ' + A("https://claude.ai/settings/data-privacy-controls", "Claude privacy settings") + ' and turn off <b>Help improve our AI models</b>.',
+        '<b>Gemini:</b> open ' + A("https://myactivity.google.com/product/gemini", "Gemini history") + ' and turn off using your chats to train AI.',
+        '<b>Grok:</b> open ' + A("https://grok.com", "grok.com") + ', <b>Settings</b>, <b>Data</b>, and turn off <b>Improve the Model</b>.']) +
+        '<p>The terminal programs and X have their own switches. ' + A("https://github.com/ThomasCobosBernalDev/cortex-starter/blob/main/PRIVACY.md", "See all the clicks") + '.</p>');
     sheet.innerHTML = h;
   }
   function useLink(pid, key){ var b = new Uint8Array(32); crypto.getRandomValues(b); set("cx-web", JSON.stringify({pid:pid, key:key, secret:Array.prototype.map.call(b, function(x){ return ("0" + x.toString(16)).slice(-2); }).join(""), ok:false})); reload(); }

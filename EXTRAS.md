@@ -109,7 +109,7 @@ Add Gemini and Grok to my AI team with my free accounts, so they take jobs in th
 4. Test each one with one tiny job through mc.ai_job_add, and show me the answer. If one is refused on my free account, turn it off with "on":false and tell me in one line.
 ```
 
-Google's terms allow starting its own terminal program from another tool. On personal accounts Google may use what you type to improve its products unless you turn that off in the settings, so send Gemini nothing private.
+Google's terms allow starting its own terminal program from another tool. On personal accounts Google may use what you type to improve its products unless you [turn that off](PRIVACY.md). Send Gemini nothing private either way.
 
 ## 12. Install Cortex as its own app
 In the Claude desktop app, open your Cortex. If an **Install as an app** button shows, click it. Phones can't do this, so use the Claude app there.
