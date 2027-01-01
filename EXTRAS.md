@@ -103,9 +103,10 @@ Gemini, Grok and DeepSeek can take jobs in the terminal on a free account. Paste
 
 ```
 Add Gemini and Grok to my AI team with my free accounts, so they take jobs in the terminal and not in a browser. Don't suggest paid plans.
-1. Give me the PowerShell line from step 4 of https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md again, with my address and publishable key filled in. It gets the newest scripts, keeps my pairing, and only asks about what is missing. Tell me to answer Y for Gemini and Grok and to sign in with my own accounts.
-2. When the window is done, run select mc.ai_set('{"ai":"gemini","on":true,"plan":"Free"}'); and the same for grok.
-3. Test each one with one tiny job through mc.ai_job_add, and show me the answer. If one is refused on my free account, turn it off with "on":false and tell me in one line.
+1. Run select to_regprocedure('mc.main_set(text)'); If it is empty, my Cortex is from before January 1, 2027. Then walk me through step 2 of the START_HERE.md below first: pasting the newest setup.sql into Supabase. It keeps my data.
+2. Give me the PowerShell line from step 4 of https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md again, with my address and publishable key filled in. It gets the newest scripts, keeps my pairing, and only asks about what is missing. Tell me to answer Y for Gemini and Grok and to sign in with my own accounts.
+3. When the window is done, run select mc.ai_set('{"ai":"gemini","on":true,"plan":"Free"}'); and the same for grok.
+4. Test each one with one tiny job through mc.ai_job_add, and show me the answer. If one is refused on my free account, turn it off with "on":false and tell me in one line.
 ```
 
 Google's terms allow starting its own terminal program from another tool. On personal accounts Google may use what you type to improve its products unless you turn that off in the settings, so send Gemini nothing private.
