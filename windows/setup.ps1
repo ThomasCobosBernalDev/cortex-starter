@@ -22,10 +22,20 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   $old = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'
   Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/ThomasCobosBernalDev/cortex-starter/archive/refs/heads/main.zip' -OutFile $zip
   Expand-Archive -LiteralPath $zip -DestinationPath $new -Force; $ProgressPreference = $old
+  # Scripts you or your AI changed are kept as a copy before the new ones go in.
+  $kept = @()
+  foreach ($f in 'ask-ai.ps1', 'cortex-helper.ps1', 'cortex-jobs.ps1') {
+    $a = Join-Path $dir $f; $b = Join-Path $kit "windows\$f"
+    if ((Test-Path -LiteralPath $a) -and (Test-Path -LiteralPath $b) -and (Get-FileHash -LiteralPath $a).Hash -ne (Get-FileHash -LiteralPath $b).Hash) {
+      $bk = Join-Path $dir 'my-changes'; New-Item -ItemType Directory -Force -Path $bk | Out-Null
+      $to = Join-Path $bk ((Get-Date).ToString('yyyyMMdd-HHmmss') + "-$f"); Copy-Item -LiteralPath $a -Destination $to -Force; $kept += $to
+    }
+  }
   New-Item -ItemType Directory -Force -Path $kit | Out-Null
   Copy-Item -Path (Join-Path $new 'cortex-starter-main\*') -Destination $kit -Recurse -Force
   foreach ($f in 'ask-ai.ps1', 'cortex-helper.ps1', 'cortex-jobs.ps1') { Copy-Item -LiteralPath (Join-Path $kit "windows\$f") -Destination (Join-Path $dir $f) -Force; Unblock-File -LiteralPath (Join-Path $dir $f) }
   Write-Host "Saved in $dir"
+  foreach ($f in $kept) { Write-Host "You had changed this script, so your copy is kept: $f" }
 
   Say '2 of 5. Programs for your AI team'
   if (-not (Find 'npm')) {
@@ -44,7 +54,7 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command 'irm https://antigravity.google/cli/install.ps1 | iex' | Out-Host
   }
 
-  if (-not (Find 'grok') -and (Yes 'Do you use Grok? If yes, install Grok Build, the way Grok works in the background. A free account has a small amount, and it may say no.')) {
+  if (-not (Find 'grok') -and (Yes 'Do you use Grok? If yes, install Grok Build, the way Grok works in the background. A free account is enough, it has a small amount.')) {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command 'irm https://x.ai/cli/unified/install.ps1 | iex' | Out-Host
   }
 
@@ -60,6 +70,32 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
 
   $x = Find 'grok'
   if ($x -and -not (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.grok\auth.json')) -and (Yes 'Sign in to Grok now? Use your normal account. Never pay or enter a card here.')) { & $x login | Out-Host }
+
+  # The first screen of Antigravity has data sharing already ticked, and background jobs never show it. Asked once.
+  $empty = Join-Path $dir 'empty'; $seen = Join-Path $dir 'privacy-asked.txt'; $asked = @(); if (Test-Path -LiteralPath $seen) { $asked = @(Get-Content -LiteralPath $seen) }
+  New-Item -ItemType Directory -Force -Path $empty | Out-Null
+  $x = Find 'agy'
+  if ($x -and $asked -notcontains 'gemini') {
+    if (Yes 'Google can use what you type in Gemini to improve its products. Turn that off now? It takes a minute.') {
+      Write-Host 'A second window opens. Do this there:'
+      Write-Host '  1. If it asks whether you trust the folder, say yes. The folder is empty.'
+      Write-Host '  2. If you see "Terms of Service & Data Use", untick the box about your interactions, then choose Done.'
+      Write-Host '  3. Type /config and press Enter, then type telemetry.'
+      Write-Host '  4. Check that Enable Telemetry says off. If not, press the right arrow.'
+      Start-Process -FilePath $x -WorkingDirectory $empty
+      $null = Read-Host 'Close that window when it says off, then press Enter here'
+    }
+    Add-Content -LiteralPath $seen -Value 'gemini' -Encoding ASCII
+  }
+  $x = Find 'grok'
+  if ($x -and $asked -notcontains 'grok') {
+    if (Yes 'Grok can use your work for training too. Turn that off now?') {
+      Write-Host 'A second window opens. Type /privacy there, press Enter, and choose Opt out.'
+      Start-Process -FilePath $x -WorkingDirectory $empty
+      $null = Read-Host 'Close that window when you are done, then press Enter here'
+    }
+    Add-Content -LiteralPath $seen -Value 'grok' -Encoding ASCII
+  }
 
   Say '4 of 5. Your project folder'
   Write-Host 'Drag the folder of the project you work on into this window and press Enter. To skip, just press Enter.'
@@ -81,6 +117,7 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   $sha = [Security.Cryptography.SHA256]::Create(); $code = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($token))) -replace '-', '').ToLower()
   $have = @(); foreach ($p in @(@('codex', 'ChatGPT'), @('opencode', 'DeepSeek'), @('grok', 'Grok'), @('claude', 'Claude'), @('agy', 'Gemini'))) { if (Find $p[0]) { $have += $p[1] } }
   $msg = "Cortex pairing code: $code`r`nComputer: $env:COMPUTERNAME`r`nInstalled: $($have -join ', ')"; if ($folder) { $msg += "`r`nProject folder: $folder (key $pk)" }
+  if ($kept.Count) { $msg += "`r`nChanged scripts kept in: $(Join-Path $dir 'my-changes')" }
   Set-Clipboard -Value $msg
   Write-Host 'Go back to your AI chat, press Ctrl + V, and send it. It is already copied.' -ForegroundColor Yellow
   Write-Host 'This window goes on by itself when it has answered.'

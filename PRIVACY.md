@@ -29,10 +29,16 @@ The app and website have one switch. The terminal program for your AI team has a
 Google still keeps chats for about two months for safety, and people may read a small part of them. [Google's help page](https://support.google.com/gemini/answer/13594961)
 
 **Antigravity, the terminal program**
-1. Press the **Windows** key, type `powershell` and press **Enter**.
-2. Type `agy` and press **Enter**.
-3. Type `/config` and press **Enter**.
-4. Turn off **Enable Telemetry**. It is saved with your account, so once is enough.
+
+Its first screen has a box already ticked that lets Google use what you type. Cortex runs it in the background, so you may never have seen that screen. The Windows setup now offers this step. To do it yourself:
+1. On your computer, make a new empty folder and open it.
+2. Click the address bar at the top of the folder window, type `powershell` and press **Enter**.
+3. Type `agy` and press **Enter**. If it asks whether you trust the folder, say yes.
+4. If you see **Terms of Service & Data Use**, untick the box, then choose **Done**.
+5. Type `/config` and press **Enter**, then type `telemetry`.
+6. Check that **Enable Telemetry** says **off**. If not, press the **right arrow** key.
+
+It is saved with your Google account, so once is enough. Google may still keep some data, so give Gemini nothing private.
 
 In the Antigravity app on your computer it is under **Settings**, **Account**. [Google's settings page](https://antigravity.google/docs/settings/)
 

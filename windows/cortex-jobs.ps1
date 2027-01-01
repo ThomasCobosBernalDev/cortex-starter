@@ -14,9 +14,23 @@ $log = Join-Path $dir 'job-runner-log.txt'
 $task = 'Cortex job runner'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
-if ($Uninstall) {
+# Ending the task leaves the runner itself alive, so it is ended by its process id, with any job it was on.
+# Only processes started exactly the way the task starts them. Cortex puts a stopped job back in line after five minutes.
+function Get-Runner {
+  $end = '-File\s+"?' + [regex]::Escape($me) + '"?\s*$'
+  return @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='conhost.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match $end })
+}
+function Stop-Runner {
   Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+  for ($i = 0; $i -lt 10; $i++) {
+    $left = @(Get-Runner); if (-not $left.Count) { return }
+    foreach ($q in $left) { & cmd.exe /c "taskkill /T /F /PID $($q.ProcessId) >nul 2>&1" }
+    Start-Sleep -Milliseconds 500
+  }
+}
+if ($Uninstall) {
   Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
+  Stop-Runner
   Write-Output 'The job runner is off.'; exit 0
 }
 $c = Get-Content -LiteralPath (Join-Path $dir 'helper.json') -Raw | ConvertFrom-Json
@@ -34,9 +48,12 @@ if ($Install) {
   # It keeps running. The five minutes only start it again if it ever stopped.
   $trg = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
   $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+  Stop-Runner
   Register-ScheduledTask -TaskName $task -Action $act -Trigger $trg -Settings $set -Force | Out-Null
   Start-ScheduledTask -TaskName $task
-  Write-Output 'The job runner is on. It asks for jobs every 45 seconds while this computer is awake.'; exit 0
+  for ($i = 0; $i -lt 20 -and -not @(Get-Runner).Count; $i++) { Start-Sleep -Milliseconds 500 }
+  if (-not @(Get-Runner).Count) { Write-Output 'The job runner is set up but has not started yet. Windows tries again within five minutes.'; exit 0 }
+  Write-Output 'The job runner is on, with the newest script. It asks for jobs every 45 seconds while this computer is awake.'; exit 0
 }
 
 # Only one runner at a time.
@@ -66,7 +83,10 @@ function File-Problem([string[]]$list) {
 $shell = (Get-Process -Id $PID).Path
 $running = @{}; $waiting = New-Object Collections.ArrayList
 Log 'started'
+$mine = (Get-Item -LiteralPath $PSCommandPath).LastWriteTimeUtc
 while ($true) {
+  # A newer script was put here: stop between jobs, and the task starts the new one within five minutes.
+  if ($running.Count -eq 0 -and $waiting.Count -eq 0 -and (Get-Item -LiteralPath $PSCommandPath).LastWriteTimeUtc -ne $mine) { Log 'new script, starting again'; break }
   try {
     # New programs are found without a restart.
     if ($env:OS -eq 'Windows_NT') { $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:APPDATA\npm;$env:USERPROFILE\.local\bin;$env:USERPROFILE\.grok\bin" }
