@@ -65,12 +65,30 @@ Your main AI is the one you talk to most. It sets everything up and becomes the 
 | --- | --- | --- | --- |
 | **Claude** | Any plan. Pro or higher for the dashboard inside Claude | Inside Claude, or as a web page | [**Start with Claude**](start/claude.md) |
 | **ChatGPT** | Easiest on Plus or higher. On Free and Go, the desktop app | Web page | [**Start with ChatGPT**](start/chatgpt.md) |
-| **Gemini** | Google's free Antigravity app, or a Gemini account that allows custom apps | Web page | [**Start with Gemini**](start/gemini.md) |
-| **Grok** | An account that can add its own connector | Web page | [**Start with Grok**](start/grok.md) |
+| **Gemini** | A free Google account with Google's Antigravity app, or a Gemini account that allows custom apps | Web page | [**Start with Gemini**](start/gemini.md) |
+| **Grok** | A Grok account where **New Connector** shows. We could not confirm that on free ones | Web page | [**Start with Grok**](start/grok.md) |
 
 Each guide has the exact clicks and the **two things to paste**. The dashboard takes about 15 minutes. Adding your computer and the AI team takes longer, and you can do it another day.
 
 **Use several AIs?** Pick one as the main one. The others join the team and read the same memory.
+
+### Do the helpers need a paid plan?
+
+No. Only your main AI should be one you can use a lot. The others can help on free accounts, from the terminal, without opening a browser tab:
+
+| Helper | Free account works? | How much |
+| --- | --- | --- |
+| **DeepSeek** | Yes, no account needed | A daily amount |
+| **Gemini** | Yes, with a normal Google account | A weekly amount. Google doesn't publish the number |
+| **Grok** | Probably. xAI lists a free plan for Grok Build, but doesn't say if the terminal is included | A small amount, number not published |
+| **ChatGPT** | Free and Go: OpenAI lists the desktop app only, some people report the terminal works too | Depends on the plan |
+| **Claude** | No, Claude Code needs Pro or higher | Depends on the plan |
+
+The setup asks about each one, signs you in, and tests it with a tiny job. If a free account is refused, that AI is turned off and nothing else changes. Nothing here starts a paid plan.
+
+### Already have projects in Claude or ChatGPT?
+
+Connect them too. You paste one text into each project. It brings what the project knows into your Cortex, and teaches it to report its steps and share its work with your other AIs: [**Connect your other projects**](CONNECT_A_PROJECT.md).
 
 ### What each AI brings
 
@@ -197,7 +215,7 @@ Open the dashboard and tap **Set up** in the bar at the bottom. Pick your main A
 Your main AI is the manager and hands small jobs to the others, so a small plan lasts longer.
 
 - `windows/ask-ai.ps1` starts one job for ChatGPT (Codex), Claude (Claude Code), Gemini (Antigravity CLI), Grok or DeepSeek (through OpenCode, free). Each job gets its own folder and copies of only the files you name. Files that look private are refused, and every job must say what is off limits.
-- Codex runs in its own sandbox. DeepSeek gets file tools only: no commands, no web, nothing outside the job folder. Claude gets the same, without your connectors. Gemini and Grok can read and answer but not change files. We found no clear answer from Google on starting Gemini from a script with a personal account, so that one is your choice.
+- Codex runs in its own sandbox. DeepSeek gets file tools only: no commands, no web, nothing outside the job folder. Claude gets the same, without your connectors. Gemini and Grok can read and answer but not change files. Google's terms allow starting its own terminal program from another tool. On personal accounts Google may use what you type to improve its products unless you turn that off in the settings, so send Gemini nothing private.
 - Claude's and ChatGPT's usage is read every 15 minutes by the Windows helper, without running any AI. Other AIs are counted per job or typed in.
 - `select mc.ai_status();` says who has room and the pace: who to push so nothing is left at the reset, who to save, and when your main AI itself should hold back. `select mc.ai_set('{"ai":"grok","on":true,"plan":"trial"}');` adds an AI. `select mc.priority_set('my-game','high');` sets which project goes first.
 - The rules every AI follows are saved in your vault as `ai-team.md` ([copy here](windows/ai-team.md)).
@@ -208,6 +226,7 @@ ChatGPT Go: OpenAI's pricing page lists Codex for Go in the desktop app only, wh
 
 - `start/`: one guide for each main AI, with the two things to paste.
 - `START_HERE.md`: what your AI reads to set everything up.
+- `CONNECT_A_PROJECT.md`: the text that brings in a project you already have.
 - `EXTRAS.md`: phone, alerts, widgets, schedules and more, with prompts.
 - `AI_INSTRUCTIONS.md`: the text that makes every chat use your Cortex.
 - `index.html`: the dashboard, for Claude and as a web page.

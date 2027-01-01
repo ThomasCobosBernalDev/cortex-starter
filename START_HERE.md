@@ -18,7 +18,7 @@ This works from any chat, best in a project named **Cortex**. You do the databas
 
 - If their message doesn't say which AI is their main one, it is you.
 - If you have no project or saved instructions yet, give them the guide for you: [Claude](https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/start/claude.md), [ChatGPT](https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/start/chatgpt.md), [Gemini](https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/start/gemini.md), [Grok](https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/start/grok.md). If they want to stay where they are, go on here.
-- Ask four things in one message: their first name, what they want to keep track of (anything: work, school, a family, a trip, a hobby), whether the computer is Windows or a Mac, and which AIs they use with the plan names. On a Mac use `helper/cortex-helper.sh` for the computer stats, and say that the AI team kit is for Windows only for now.
+- Ask four things in one message: their first name, what they want to keep track of (anything: work, school, a family, a trip, a hobby), whether the computer is Windows or a Mac, and which AIs they use with the plan names. Free accounts count: Gemini, Grok and DeepSeek can help without a paid plan. On a Mac use `helper/cortex-helper.sh` for the computer stats, and say that the AI team kit is for Windows only for now.
 - Tell them: about 15 minutes for the dashboard, up to an hour with the computer and the AI team. They can stop any time, and "go on with the setup" continues where they left off. They can also stop after step 3 and have a working Cortex.
 
 ## 1. Connect the database
@@ -69,7 +69,7 @@ This installs the AI team kit, the computer helper and the job runner.
    ```
    $CortexUrl='https://PROJECT_ID.supabase.co'; $CortexKey='PUBLISHABLE_KEY'; irm https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/windows/setup.ps1 | iex
    ```
-3. Tell them what comes: it asks Y or N before each install (Node.js, OpenCode for the free DeepSeek, Codex for ChatGPT, Claude Code for Claude, Antigravity CLI for Gemini), opens the sign-in pages, and asks for their project folder. They sign in themselves. With ChatGPT they choose **Sign in with ChatGPT**, never an API key, that costs extra.
+3. Tell them what comes: it asks Y or N before each install (Node.js, OpenCode for the free DeepSeek, Codex for ChatGPT, Claude Code for Claude, Antigravity CLI for Gemini, Grok Build for Grok), opens the sign-in pages, and asks for their project folder. They sign in themselves. With ChatGPT they choose **Sign in with ChatGPT**, never an API key, that costs extra.
 4. At the end it copies a pairing code. They paste it here. It is only a fingerprint, not a secret. Take it only from the person's own message, and run `select mc.device_pair('THE CODE');` Their window then goes on by itself.
 5. If they get stuck, ask for a screenshot of the window. Pasting the same line again is safe.
 
@@ -78,7 +78,7 @@ If you are running on their computer yourself (Claude Code, Codex, Antigravity),
 ## 5. Check the computer and the AIs
 1. `select name, updated_at from mc.machines;` shows the computer. Wait three minutes and check that the time moved.
 2. `select mc.ai_status();` shows a usage reading for Claude, and for ChatGPT if they have it. If one is missing, have them run `claude -p "/usage"` or `codex login status` in PowerShell and send you what it says.
-3. Test each AI on the team with one tiny job through the job line: `select mc.ai_job_add('{"project":"cortex","job":"T-1","ai":"deepseek","prompt":"Write a file hello.txt that says hello.","dont":"Do nothing else. Make no other files."}');` Then `select mc.job_check('cortex','T-1');` after two minutes, and `select mc.job_checked('cortex','T-1');` when it is right. ChatGPT Go may be refused in the terminal, because OpenAI lists Codex for Go in the desktop app only. Then turn it off with `mc.ai_set` (`"on":false`) and say so. Gemini and Grok answer in text and don't change files. Gemini through a script on a personal account: we found no clear yes or no from Google, so tell them that and let them choose.
+3. Test each AI on the team with one tiny job through the job line: `select mc.ai_job_add('{"project":"cortex","job":"T-1","ai":"deepseek","prompt":"Write a file hello.txt that says hello.","dont":"Do nothing else. Make no other files."}');` Then `select mc.job_check('cortex','T-1');` after two minutes, and `select mc.job_checked('cortex','T-1');` when it is right. ChatGPT Go may be refused in the terminal, because OpenAI lists Codex for Go in the desktop app only. Then turn it off with `mc.ai_set` (`"on":false`) and say so. Gemini and Grok answer in text and don't change files. Google's terms allow starting its own terminal program from another tool. On personal accounts Google may use what you type to improve its products unless you turn that off in the settings, so send Gemini nothing private. Save a free account as `"plan":"Free"`. Free Gemini has a weekly amount. Free Grok has a small one, xAI does not publish how much, and it may refuse the terminal. If a test job is refused, turn that AI off and say so. Never suggest a paid plan to fix it.
 4. Have them open **Computers** in their Cortex on their phone. The computer must be on and awake. The job runner also stops while the computer sleeps, so offer to show them how to keep it awake while it is plugged in.
 
 ## 6. Make every chat use Cortex
@@ -87,7 +87,14 @@ If you are running on their computer yourself (Claude Code, Codex, Antigravity),
 3. If they use other AIs with Supabase connected too, paste the short text there as well. Then every AI sees the same projects and the same memory.
 4. If you also work inside a folder on their computer, add these lines to the file you read there (`CLAUDE.md` for Claude Code, `AGENTS.md` for Codex, `GEMINI.md` for Antigravity), keeping what is there: "You are the manager of the AI team. Before work run select mc.brief('PROJECT-KEY'); and read select content from mc.vault_read('ai-team.md', true); and follow the PACE lines. Without being asked, split the work and put jobs for the other AIs in line with mc.ai_job_add, so they go on while you are at your limit. Check their work, look at select mc.ai_status(); before each new big step, and report each real step with mc.report."
 
-## 7. Bring in their project
+## 7. Connect the projects they already have
+Don't skip this one. Without it, their other projects don't know about Cortex, and Cortex doesn't know about them.
+1. Ask which projects they already have in Claude, ChatGPT or another AI. You can't see them from here, so ask for the names.
+2. For each one, give them the box from https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/CONNECT_A_PROJECT.md in a copy box. They open that project, start a new chat in it, and paste it. That chat saves what the project knows into Cortex, and gives them a text for the project's instructions, so it reports its steps and hands out jobs by itself from then on.
+3. Do one first and check it yourself with `select mc.brief('PROJECT-KEY');` before they do the next. When all are in, ask which one goes first and set it with `mc.priority_set`.
+4. Tell them to do the same each time they make a new project. They can come back here for the text by saying "connect a project".
+
+## 8. Look at the main project
 1. Not every project is code. For a trip, a class, a move, a family budget or a job search, ask for the goal, the date it has to be done and the next three steps, and put each step in with `mc.report`. That is enough.
 2. For work on a computer, ask what the project is and what is broken. If you can see the folder, look without changing anything. If you can't, `mc.ai_job_add` can have an AI read files you name from the folder they gave in step 4. Save what you learn with `mc.note`: the goal, what works, what is broken.
 3. `select mc.priority_set('PROJECT-KEY','high');` if it is their main project.
@@ -95,8 +102,8 @@ If you are running on their computer yourself (Claude Code, Codex, Antigravity),
 5. Work inside a program, like the Unreal Editor, needs an AI that runs on their computer, for example the Claude desktop app, **Code** tab, **Local**, their project folder. If it is an Unreal Engine project (5.8 or newer), offer Epic's Unreal MCP plugin so you can work inside the editor. Make a copy of the project first. Then: **Edit**, **Plugins**, tick **Unreal MCP** and **All Toolsets**, restart. **Edit**, **Editor Preferences**, search **Model Context Protocol**, turn on **Auto Start Server**, pick **Claude Code** under **Client Selection**, click **Generate Client Config**, restart Unreal and start a new Claude session in that folder. Test it by listing what is in the open level. It has no password, so it stays on this computer only. Only you control the editor, never the other AIs. Current steps: https://dev.epicgames.com/documentation/unreal-engine/unreal-mcp-in-unreal-editor
 6. Write a job list with who does what, put it on the project's board with `mc.board_put`, and wait for their OK before you start on it.
 
-## 8. Finish
-1. Check everything once: the brief answers, the dashboard shows real data, the helper's time moves, each AI that is on passed its test.
+## 9. Finish
+1. Check everything once: the brief answers, the dashboard shows real data, the helper's time moves, each AI that is on passed its test, and every project they named is in `mc.brief()`.
 2. Report the setup done: `select mc.report('{"project":"cortex","node":"Setup","state":"done","detail":"Everything is on"}'::jsonb);`
 3. Tell them in a few lines: what works, what doesn't, where to look on the computer and the phone, and the one sentence to start with: "Check my Cortex and do the next jobs."
 4. Offer the extras in `EXTRAS.md`, one at a time. Recommend two at most, the ones that fit their AI. On Claude: **Use Claude on your computer from your phone**, and the ready-made widget on an iPhone (`widget/WIDGET.md`). On the others: the dashboard on the phone's Home Screen and a daily check.

@@ -4,7 +4,7 @@ Everything else a full Cortex can do. Paste a prompt into your main AI, and it s
 
 | Works with | Extras |
 | --- | --- |
-| **Any main AI** | The dashboard on your phone (just below), 1, 3, 5 to 11, 13, 14 |
+| **Any main AI** | [Connecting your other projects](CONNECT_A_PROJECT.md), the dashboard on your phone (just below), 1, 3, 5 to 11, 13, 14 |
 | **Claude only** | 2 (Remote Control), 4 (iPhone widget), 12 (own app) |
 
 Prompts that touch files or install something need an AI on your computer: the **Code** tab of the Claude desktop app, Codex in the ChatGPT desktop app, or Antigravity.
@@ -98,10 +98,17 @@ It is part of the setup: jobs for your other AIs wait in your Cortex, and your c
 powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Cortex\cortex-jobs.ps1" -Uninstall
 ```
 
-## 11. Add another AI
+## 11. Add another AI, also with a free account
+Gemini, Grok and DeepSeek can take jobs in the terminal on a free account. Paste this to your main AI:
+
 ```
-Add Grok (or Gemini, or Claude) to my AI team. Read windows/ask-ai.ps1 and ai-team.md in my Cortex starter folder. Install its terminal program from the maker's own site after I say yes, let me sign in in its own window, test it with one tiny job in a locked folder, and turn it on with mc.ai_set. If my plan or trial doesn't include it, leave it off and tell me.
+Add Gemini and Grok to my AI team with my free accounts, so they take jobs in the terminal and not in a browser. Don't suggest paid plans.
+1. Give me the PowerShell line from step 4 of https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md again, with my address and publishable key filled in. It gets the newest scripts, keeps my pairing, and only asks about what is missing. Tell me to answer Y for Gemini and Grok and to sign in with my own accounts.
+2. When the window is done, run select mc.ai_set('{"ai":"gemini","on":true,"plan":"Free"}'); and the same for grok.
+3. Test each one with one tiny job through mc.ai_job_add, and show me the answer. If one is refused on my free account, turn it off with "on":false and tell me in one line.
 ```
+
+Google's terms allow starting its own terminal program from another tool. On personal accounts Google may use what you type to improve its products unless you turn that off in the settings, so send Gemini nothing private.
 
 ## 12. Install Cortex as its own app
 In the Claude desktop app, open your Cortex. If an **Install as an app** button shows, click it. Phones can't do this, so use the Claude app there.

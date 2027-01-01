@@ -7,7 +7,7 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   function Say([string]$m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan }
   function Yes([string]$m) { return ((Read-Host "$m  Type Y for yes or N for no, then press Enter") -match '^\s*y') }
   function Find([string]$n) {
-    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:APPDATA\npm;$env:USERPROFILE\.local\bin"
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:APPDATA\npm;$env:USERPROFILE\.local\bin;$env:USERPROFILE\.grok\bin"
     $f = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $_.Source -match '\.(exe|cmd)$' } | Select-Object -First 1
     if ($f) { return $f.Source }
   }
@@ -40,8 +40,12 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   if (-not (Find 'claude') -and (Yes 'Do you pay for Claude? If yes, install Claude Code for the terminal. It takes jobs and lets Cortex read how much of your plan is used.')) {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command 'irm https://claude.ai/install.ps1 | iex' | Out-Host
   }
-  if (-not (Find 'agy') -and (Yes 'Do you use Gemini? If yes, install Antigravity CLI, the way Gemini works in the background. It has a free weekly amount.')) {
+  if (-not (Find 'agy') -and (Yes 'Do you use Gemini? If yes, install Antigravity CLI, the way Gemini works in the background. A normal Google account is enough, it has a free weekly amount.')) {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command 'irm https://antigravity.google/cli/install.ps1 | iex' | Out-Host
+  }
+
+  if (-not (Find 'grok') -and (Yes 'Do you use Grok? If yes, install Grok Build, the way Grok works in the background. A free account has a small amount, and it may say no.')) {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command 'irm https://x.ai/cli/unified/install.ps1 | iex' | Out-Host
   }
 
   Say '3 of 5. Signing in. Your browser opens, and you sign in there as usual'
@@ -53,6 +57,9 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   $x = Find 'agy'
   if ($x) { $ErrorActionPreference = 'Continue'; & $x login --status 2>&1 | Out-Null; $in = ($LASTEXITCODE -eq 0); $ErrorActionPreference = 'Stop'
     if (-not $in -and (Yes 'Sign in to Gemini (your Google account) now?')) { & $x login | Out-Host } }
+
+  $x = Find 'grok'
+  if ($x -and -not (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.grok\auth.json')) -and (Yes 'Sign in to Grok now? Use your normal account. Never pay or enter a card here.')) { & $x login | Out-Host }
 
   Say '4 of 5. Your project folder'
   Write-Host 'Drag the folder of the project you work on into this window and press Enter. To skip, just press Enter.'
