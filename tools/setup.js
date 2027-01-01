@@ -25,6 +25,7 @@
     ".cxs-copy .cxs-btn{position:absolute;top:7px;right:7px;min-height:30px;padding:0 12px;font-size:12.5px}" +
     ".cxs-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.cxs-in{flex:1;min-width:200px;min-height:42px;border-radius:12px;border:0;padding:0 14px;font:16px inherit;background:rgba(127,127,127,.14);color:inherit}" +
     ".cxs-x{float:right;width:36px;height:36px;border-radius:50%;border:0;background:rgba(127,127,127,.18);color:inherit;font-size:18px;cursor:pointer}" +
+    ".where .wc.app{gap:7px!important}" +
     "@media (max-width:980px){.cxs-bar{bottom:calc(96px + env(safe-area-inset-bottom));white-space:nowrap}.cxs-long{display:none}}";
   document.head.appendChild(css);
 
