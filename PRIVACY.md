@@ -80,3 +80,4 @@ Nothing to turn off. OpenCode says the company that runs the free DeepSeek model
 - **Your Cortex data** is in your own Supabase database. Only what an AI reads from it reaches that AI's company, and these switches cover that.
 
 Checked on January 1, 2027. Companies move and rename these switches. If one is gone, search the settings for "improve", "train" or "data".
+- **Jobs for other AIs** run in their own folder on your computer. ChatGPT, Gemini and Grok are told to stay inside it, but they may be able to read other files there. Don't run jobs on a computer with files no AI may see.

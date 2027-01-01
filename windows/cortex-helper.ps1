@@ -17,7 +17,11 @@ if ($Uninstall) {
 if ($Install) {
   if ($Url -notmatch '^https://[a-z0-9]{20}\.supabase\.co$' -or -not $Key -or -not $Token) { Write-Output 'Needs -Url, -Key and -Token.'; exit 2 }
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
-  @{ url = $Url; key = $Key; token = $Token } | ConvertTo-Json | Set-Content -LiteralPath $cfg -Encoding ASCII
+  # Each computer has its own id, so two computers don't overwrite each other. One that was set up before this keeps 'pc'.
+  $id = (([string]$env:COMPUTERNAME).ToLower() -replace '[^a-z0-9]+', '-').Trim('-')
+  if (Test-Path -LiteralPath $cfg) { $c0 = Get-Content -LiteralPath $cfg -Raw | ConvertFrom-Json; if ($c0.id) { $id = [string]$c0.id } elseif ($c0.url -eq $Url) { $id = 'pc' } }
+  if (-not $id) { $id = 'pc' }
+  @{ url = $Url; key = $Key; token = $Token; id = $id } | ConvertTo-Json | Set-Content -LiteralPath $cfg -Encoding ASCII
   if ($PSCommandPath -ne $me) { Copy-Item -LiteralPath $PSCommandPath -Destination $me -Force }
   # conhost --headless keeps a black window from flashing every 2 minutes
   $act = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$me`""
@@ -34,7 +38,7 @@ $tot = $os.TotalVisibleMemorySize / 1MB; $free = $os.FreePhysicalMemory / 1MB
 $d = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'"
 $b = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1
 $p = @{
-  id = 'pc'; name = [string]$env:COMPUTERNAME; model = [string]$cs.Model; cpu = $cpu
+  id = $(if ($c.id) { [string]$c.id } else { 'pc' }); name = [string]$env:COMPUTERNAME; model = [string]$cs.Model; cpu = $cpu
   mem_total_gb = [math]::Round($tot, 1); mem_used_gb = [math]::Round($tot - $free, 1); mem_pct = [math]::Round(100 * ($tot - $free) / $tot, 1)
   disk_total_gb = [math]::Round($d.Size / 1GB); disk_free_gb = [math]::Round($d.FreeSpace / 1GB); disk_pct = [math]::Round(100 * ($d.Size - $d.FreeSpace) / $d.Size, 1); thermal = 'nominal'
   uptime = ('{0:n0} hours' -f ((Get-Date) - $os.LastBootUpTime).TotalHours)
@@ -136,13 +140,13 @@ $batches = @()
 if ($p.usage -or $Install) {
   try {
     $map = @{}; $mf = Join-Path $dir 'projects.json'
-    if (Test-Path -LiteralPath $mf) { (Get-Content -LiteralPath $mf -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $map[$_.Name.TrimEnd('\', '/').ToLower()] = [string]$_.Value } }
+    if (Test-Path -LiteralPath $mf) { (Get-Content -LiteralPath $mf -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $map[$_.Name.TrimEnd('\', '/').ToLower()] = [string]$_.Value } }
     $days = 1; if ($Install) { $days = 30 }
     $from = (Get-Date).Date.AddDays(-$days); $sum = @{}; $done = @{}; $left = (Get-Date).AddSeconds(90)
     $root = Join-Path (Join-Path $env:USERPROFILE '.claude') 'projects'
     if (Test-Path -LiteralPath $root) {
       foreach ($f in (Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.jsonl' | Where-Object { $_.LastWriteTime -ge $from } | Sort-Object LastWriteTime -Descending)) {
-        if ((Get-Date) -gt $left) { $sum = @{}; break }
+        if ((Get-Date) -gt $left) { $done = @{}; break }  # out of time: send nothing rather than half a day
         $fs = New-Object IO.FileStream($f.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite); $rd = New-Object IO.StreamReader($fs)
         try {
           while ($null -ne ($l = $rd.ReadLine())) {

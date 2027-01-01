@@ -1,4 +1,4 @@
-// Cortex starter: demo banner and step-by-step setup sheet. Injected after the dashboard by tools/sanitize.py.
+// Cortex starter: demo banner and step-by-step setup sheet. This is already inside index.html.
 (function(){
   "use strict";
   var CX = window.CX_STARTER || {}; var myPid = CX.demo ? "" : (CX.pid || "");
@@ -11,6 +11,7 @@
   css.textContent =
     ".cxs-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:90;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 18px;border-radius:999px;" +
     "background:color-mix(in srgb,var(--bg,#111) 70%,transparent);-webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);box-shadow:0 0 0 1px rgba(255,255,255,.12),0 14px 40px rgba(0,0,0,.35);font-size:14px;max-width:calc(100% - 24px)}" +
+    "html.cx-demo .lks{bottom:74px}html.cx-demo .gxcap{bottom:126px}" +
     ".cxs-bar b{font-weight:600}.cxs-bar .d{width:8px;height:8px;border-radius:50%;background:#ff9f0a;flex:none}" +
     ".cxs-btn{border:0;border-radius:999px;min-height:36px;padding:0 16px;font:600 14px/1 inherit;cursor:pointer;background:var(--green,#4ee597);color:#04140b;white-space:nowrap}" +
     ".cxs-btn.g{background:rgba(127,127,127,.18);color:inherit}" +
@@ -61,8 +62,8 @@
   }
   function teamPrompt(){
     var ref = myPid || "YOUR_PROJECT_ID";
-    return "Set up the AI team and the job line on my Windows computer. My Cortex is my Supabase project " + ref + " (schema mc), reached with the Supabase connector. Follow steps 4 and 5 of https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md\n" +
-      "First ask me which AIs I pay for and each plan's name, and save them with mc.ai_set. I am not technical, so give me one step at a time, and never ask me for a password or code.";
+    return "Connect my computer and set up my AI team. First ask me if it is a Windows computer or a Mac. My Cortex is my Supabase project " + ref + " (schema mc), reached with the Supabase connector. Follow steps 4 and 5 of https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md\n" +
+      "Then ask me which AIs I use, free accounts too, and each plan's name. Save them with mc.ai_set and turn off the ones I don't use. Set my time zone with mc.settings. I am not technical, so give me one step at a time, and never ask me for a password or code.";
   }
   // Same text as CONNECT_A_PROJECT.md in the repo.
   function conText(){ return "Connect this project to my Cortex. My Cortex is my Supabase project named cortex (schema mc). Use Supabase, tool execute_sql. I am not technical, so do everything you can yourself.\n\n1. Run select mc.brief(); to see what is already there. If this project is in it, use that key. If not, make a short key from its name, lowercase with dashes, like summer-trip.\n2. Look at everything you can see of this project: its instructions, its files, its memory, and its earlier chats if you can search them.\n3. Save what matters, in plain words:\n- The project and where it stands, one report for each real step, with state running, waiting, done or idle: select mc.report('{\"project\":\"KEY\",\"project_name\":\"NAME\",\"summary\":\"one line on what it is for\",\"home\":\"APP > Projects > NAME\",\"node\":\"STEP\",\"state\":\"waiting\",\"detail\":\"a few plain words\",\"where\":\"APP > Projects > NAME > CHAT\"}'::jsonb);\n- Lasting facts and decisions: select mc.note('KEY','short-id','Title','one or two lines');\n- Longer notes another AI would need: select mc.vault_put('{\"path\":\"projects/KEY/NOTE-NAME.md\",\"content\":\"...\"}'::jsonb);\nNever save passwords, codes, card or account numbers. If something is about health, money or another person, ask me first.\n4. Run select mc.brief('KEY'); to check it arrived. Tell me in a few lines what you saved and what you could not see.\n5. Then give me the text between the lines in one copy box, with KEY filled in. Tell me, one click at a time, how to add it to this project's instructions without removing what is there.\n\n-----\nThis project is KEY in my Cortex. My Cortex is my Supabase project named cortex (schema mc, tool execute_sql).\n1. Before you start on a task, run select mc.brief('KEY'); so you know the latest.\n2. Report each real step once when it starts, finishes, fails or needs me: select mc.report('{\"project\":\"KEY\",\"node\":\"STEP\",\"state\":\"running|waiting|done|error\",\"detail\":\"a few plain words\",\"where\":\"APP > Projects > NAME > CHAT\"}'::jsonb); Save lasting facts with select mc.note('KEY','short-id','Title','one or two lines');\n3. You are the manager of my AI team here. For every task bigger than a quick question, first run select mc.ai_status(); and read select content from mc.vault_read('ai-team.md', true); Then split the task without being asked: do the parts only you can do, and put the rest in line for my other AIs with mc.ai_job_add. Tell me in one line who does what.\n4. Look at finished jobs with select mc.job_check('KEY','JOB'); and check the work before you use it.\n5. Ask me before anything that sends, posts, pays, deletes or can't be undone. Never save passwords, codes or account numbers.\n6. If you can't reach Supabase in a chat, say so in one line and carry on.\n-----"; }
@@ -121,13 +122,16 @@
   function step(n, title, body){ return '<div class="cxs-step"><div class="cxs-n">' + n + '</div><div><h3>' + esc(title) + '</h3>' + body + '</div></div>'; }
   function ol(a){ return '<ol>' + a.map(function(x){ return '<li>' + x + '</li>'; }).join("") + '</ol>'; }
   function render(){
+    var typed = {}; sheet.querySelectorAll("input[id]").forEach(function(i){ if (i.value !== i.defaultValue) typed[i.id] = i.value; });  // keep what was typed
+    setTimeout(function(){ Object.keys(typed).forEach(function(k){ var i = document.getElementById(k); if (i && i.value === i.defaultValue) i.value = typed[k]; }); }, 0);
     var waiting = WEB.on && WEB.conf && !WEB.conf.ok, ai = AI(), own = !!real;
     bar.innerHTML = waiting ? '<span class="d"></span><span><b>Almost there.</b><span class="cxs-long"> One code to paste.</span></span><button class="cxs-btn" type="button" data-cx="open">Connect</button>' : CX.demo
       ? '<span class="d"></span><span><b>Demo data.</b><span class="cxs-long"> Make it yours, free.</span></span><button class="cxs-btn" type="button" data-cx="open">Set up</button>'
       : '<span class="d" style="background:var(--green,#4ee597)"></span><span>Your database: <b>' + esc(CX.pid) + '</b></span><button class="cxs-btn g" type="button" data-cx="open">Setup</button>';
     bar.style.display = CX.demo || sheet.classList.contains("on") ? "" : "none";
     var h = '<button class="cxs-x" type="button" data-cx="close" aria-label="Close">×</button>';
-    if (WEB.other) h += '<div class="cxs-step"><div class="cxs-n">?</div><div><h3>Switch to another Cortex?</h3><p>The link you opened is for a different database, <b>' + esc(WEB.other[0]) + '</b>. Only switch if you or your own AI made that link.</p><div class="cxs-row"><button class="cxs-btn g" type="button" data-cx="switch">Switch</button></div></div></div>';
+    if (WEB.other) h += '<div class="cxs-step"><div class="cxs-n">?</div><div><h3>' + (WEB.conf ? "Switch to another Cortex?" : "Connect to this Cortex?") + '</h3><p>The link you opened is for the database <b>' + esc(WEB.other[0]) + '</b>. Only go on if you or your own AI made that link.</p><div class="cxs-row"><button class="cxs-btn" type="button" data-cx="switch">' + (WEB.conf ? "Switch" : "Yes, connect") + '</button></div></div></div>';
+    if (WEB.other && !WEB.conf) { sheet.innerHTML = h + '<p>After that you get one code to paste into your AI chat. If this link came from a stranger, just close this.</p>'; return; }
     if (waiting) { findCode();
       sheet.innerHTML = h + '<h2>Connect this browser</h2><p>Copy this and paste it into your AI chat. It is only a fingerprint, not a password. This page opens your Cortex by itself a few seconds after your AI says it is paired.</p>' + (CODE ? copyBox("cxs-code", codeText()) : '<p>' + (window.crypto && crypto.subtle ? "Making your code…" : "This browser can't make a safe code. Open the page in Chrome, Edge or Safari.") + '</p>') +
         '<p id="cxs-wait">Waiting for your AI…</p><div class="cxs-row"><button class="cxs-btn g" type="button" data-cx="forget">Start over</button></div>'; return; }
@@ -151,7 +155,7 @@
         (CX.demo ? '' : '<div class="cxs-row"><button class="cxs-btn g" type="button" data-cx="demo">Show the demo instead</button></div>'));
     h += step(5, "Connect your projects and chats", '<p><b>Projects you already have:</b> open each one, start a new chat in it and paste this. It brings what the project knows into your Cortex, and gives you a text for its instructions, so it reports here and shares work with your other AIs.</p>' + copyBox("cxs-con", conText()) + '<p><b>All other chats:</b> paste this into ' + ai.all + ':</p>' + copyBox("cxs-ai", aiPrompt()) +
         '<p>From then on every real step shows up here: what is running, what is done, and what is waiting on you.</p>') +
-      step(6, "Add the AI team and your computer", '<p>This part is for Windows. Paste this into a chat that has Supabase. ' + ai.n + ' gives you one line for your computer, and that line installs the AI team, the job line and the computer helper. It asks before each install.</p>' + copyBox("cxs-team", teamPrompt()) +
+      step(6, "Add the AI team and your computer", '<p>On Windows you get all of it. On a Mac you get the computer stats; the background AI team is for Windows only for now. Paste this into a chat that has Supabase. ' + ai.n + ' gives you one line for your computer, and that line installs the rest. On Windows it asks before each install.</p>' + copyBox("cxs-team", teamPrompt()) +
         '<p>After that, <b>Usage</b> shows how much of each AI is used and <b>Computers</b> shows your computer.</p>') +
       step(7, "Optional: AI plugins and phone capture", '<p>Two small add-ons in Supabase. The <b>AI plugins</b> tab gives ChatGPT, Gemini, Cursor and others their own address into your Cortex notes. <b>Phone capture</b> (on the <b>Add a chat</b> page) lets a phone Shortcut save a note to your Cortex list, which your AIs can read. Paste this into a chat that has Supabase, and ' + ai.n + ' installs both for you:</p>' + copyBox("cxs-fn", fnPrompt()) +
         '<p>Then open the <b>AI plugins</b> tab, pick an AI and tap <b>Make my address</b>. For your phone, open <b>Add a chat</b> and follow the phone capture card.</p>') +
@@ -163,11 +167,14 @@
         '<p>The terminal programs and X have their own switches. ' + A("https://github.com/ThomasCobosBernalDev/cortex-starter/blob/main/PRIVACY.md", "See all the clicks") + '.</p>');
     sheet.innerHTML = h;
   }
-  function useLink(pid, key){ var b = new Uint8Array(32); crypto.getRandomValues(b); set("cx-web", JSON.stringify({pid:pid, key:key, secret:Array.prototype.map.call(b, function(x){ return ("0" + x.toString(16)).slice(-2); }).join(""), ok:false})); reload(); }
-  function open(){ sheet.classList.add("on"); scrim.classList.add("on"); render(); }
+  function useLink(pid, key){ try { history.replaceState(null, "", location.pathname); } catch(e){} var b = new Uint8Array(32); crypto.getRandomValues(b); set("cx-web", JSON.stringify({pid:pid, key:key, secret:Array.prototype.map.call(b, function(x){ return ("0" + x.toString(16)).slice(-2); }).join(""), ok:false})); reload(); }
+  function open(){ sheet.classList.add("on"); scrim.classList.add("on"); render(); sheet.tabIndex = -1; sheet.focus(); }
   function close(){ sheet.classList.remove("on"); scrim.classList.remove("on"); render(); }
   function reload(){ location.reload(); }
   scrim.addEventListener("click", close);
+  // the link an AI makes also works when Cortex is already open in this tab
+  window.addEventListener("hashchange", function(){ if (/[#&]connect=/.test(location.hash)) reload(); });
+  document.addEventListener("click", function(e){ var a = e.target.closest('a[href="#/setup"]'); if (!a) return; e.preventDefault(); e.stopPropagation(); var m = document.getElementById("mMore"); if (m) m.classList.remove("show"); open(); }, true);
   document.addEventListener("keydown", function(e){ if (e.key === "Escape" && sheet.classList.contains("on")) close(); });
   document.addEventListener("click", function(e){
     var b = e.target.closest("[data-cx],[data-cxcopy],[data-cxpick],[data-cxmain]"); if (!b) return;
@@ -180,13 +187,13 @@
     else if (a === "name"){ set("cx-name", document.getElementById("cxs-name").value.trim().slice(0, 40)); reload(); }
     else if (a === "link"){ var q = /connect=([a-z0-9]{20})\.([A-Za-z0-9._-]{20,400})/.exec(document.getElementById("cxs-link").value); if (!q) { b.textContent = "That link isn't complete"; return; } useLink(q[1], q[2]); }
     else if (a === "switch") useLink(WEB.other[0], WEB.other[1]);
-    else if (a === "forget"){ set("cx-web", null); set("cx-pid", null); set("cx-demo", null); reload(); }
+    else if (a === "forget"){ try { history.replaceState(null, "", location.pathname); } catch(e){} set("cx-scope", null); set("cx-web", null); set("cx-pid", null); set("cx-demo", null); try { Object.keys(localStorage).forEach(function(k){ if (/^(cx-snap-|cx-ais|cx-aitok|cx-allv|cx-gx|cx-brainxd|cx-demo-snap|mc-uh|mc-hist|mc-up|mc-uweeks|mc-vault|mc\.arts)/.test(k)) localStorage.removeItem(k); }); } catch(e){} reload(); }
     else if (a === "mine"){ set("cx-demo", null); reload(); }
     else if (a === "demo"){ set("cx-demo", "1"); reload(); }
     else if (a === "find"){
       var out = document.getElementById("cxs-list"); out.innerHTML = '<p>Looking…</p>';
       projects().then(function(found){
-        out.innerHTML = found.length ? '<div class="cxs-row">' + found.map(function(f){ return '<button class="cxs-btn g" type="button" data-cxpick="' + esc(f[0]) + '">' + esc(f[1]) + '</button>'; }).join("") + '</div>' : '<p>No projects found. Make one in step 2, then try again.</p>';
+        out.innerHTML = found.length ? '<div class="cxs-row">' + found.map(function(f){ return '<button class="cxs-btn g" type="button" data-cxpick="' + esc(f[0]) + '">' + esc(f[1]) + '</button>'; }).join("") + '</div>' : '<p>No projects found. Make one in step 1, then try again.</p>';
       }, function(err){ out.innerHTML = '<p>' + esc((err && (err.message || err.code)) || "Supabase didn't answer.") + '</p>'; });
     }
   });

@@ -71,7 +71,7 @@ function Installed([string]$n) {
 # Files may only come from the folders you listed in projects.json, or from earlier jobs.
 function File-Problem([string[]]$list) {
   $ok = @((Join-Path $dir 'AI Jobs')); $mf = Join-Path $dir 'projects.json'
-  if (Test-Path -LiteralPath $mf) { $ok += @((Get-Content -LiteralPath $mf -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $_.Name }) }
+  if (Test-Path -LiteralPath $mf) { $ok += @((Get-Content -LiteralPath $mf -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $_.Name }) }
   foreach ($f in $list) {
     if ($f -match '\|') { return "bad file name: $f" }
     try { $full = [IO.Path]::GetFullPath($f) } catch { return "bad file name: $f" }
@@ -99,9 +99,28 @@ while ($true) {
       [void]$waiting.Add($o); $running.Remove($id); Log "$($j.name): $($o.state)"
     }
     # A result that can't be sent (no internet) stays here and is sent again.
-    foreach ($o in @($waiting)) { $null = Ask-Cortex 'finish' $o; $waiting.Remove($o) }
+    # One that Cortex itself refuses five times is sent as failed, so it can't hold up the others.
+    $off = $false
+    foreach ($o in @($waiting)) {
+      $no = [int]$o.refused
+      try {
+        $a = Ask-Cortex 'finish' $o
+        if ($a.ok -or $a.error -eq 'not running') { $waiting.Remove($o); continue }
+        if ($a.error -eq 'bad token') { $off = $true; break }
+        Log "Cortex refused the result of job $($o.id): $($a.error)"; $no = [math]::Max(5, $no + 1)
+      }
+      catch {
+        $http = 0; if ($_.Exception.Response) { $http = [int]$_.Exception.Response.StatusCode }
+        if ($http -notin 400, 413, 422) { throw }  # no internet or Supabase is busy: keep it and try again
+        $no++; $o | Add-Member -NotePropertyName refused -NotePropertyValue $no -Force
+        Log "could not send job $($o.id): $($_.Exception.Message)"
+      }
+      if ($no -eq 5) { $i = $waiting.IndexOf($o); $waiting[$i] = New-Object PSObject -Property @{ id = $o.id; state = 'failed'; result = ''; note = 'The result could not be saved in Cortex. It is still in the AI Jobs folder on the computer.'; refused = 5 } }
+      elseif ($no -gt 10) { $waiting.Remove($o) }
+    }
+    if ($off) { throw 'this computer is turned off in Cortex. Results are kept until the setup line is pasted again' }
     $have = @(); if (Installed 'codex') { $have += 'chatgpt' }; if (Installed 'claude') { $have += 'claude' }; if (Installed 'agy') { $have += 'gemini' }; if (Installed 'opencode') { $have += 'deepseek' }; if (Installed 'grok') { $have += 'grok' }
-    $r = Ask-Cortex 'next' @{ running = @($running.Keys | ForEach-Object { [long]$_ }); have = $have }
+    $r = Ask-Cortex 'next' @{ running = @(@($running.Keys) + @($waiting | ForEach-Object { $_.id }) | ForEach-Object { [long]$_ }); have = $have }
     if (-not $r.ok) { Log "Cortex said no: $($r.error)" }
     foreach ($j in @($r.jobs)) {
       if (-not $j) { continue }

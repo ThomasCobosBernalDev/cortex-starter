@@ -38,6 +38,7 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   foreach ($f in $kept) { Write-Host "You had changed this script, so your copy is kept: $f" }
 
   Say '2 of 5. Programs for your AI team'
+  $wanted = @{}; $failed = @()
   if (-not (Find 'npm')) {
     if (Yes 'Install Node.js? The other AIs need it. It is free.') {
       if (Find 'winget') { & (Find 'winget') install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements | Out-Host }
@@ -45,18 +46,25 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
     }
   }
   $npm = Find 'npm'
-  if (-not (Find 'opencode') -and $npm -and (Yes 'Install OpenCode? It runs DeepSeek, which is free and needs no account.')) { & $npm install -g opencode-ai | Out-Host }
-  if (-not (Find 'codex') -and $npm -and (Yes 'Do you use ChatGPT? If yes, install Codex, the way ChatGPT works in the background.')) { & $npm install -g '@openai/codex' | Out-Host }
+  if (-not (Find 'opencode') -and $npm -and (Yes 'Install OpenCode? It runs DeepSeek, which is free and needs no account.')) { $wanted['opencode'] = 1; & $npm install -g opencode-ai | Out-Host }
+  if (-not (Find 'codex') -and $npm -and (Yes 'Do you use ChatGPT? If yes, install Codex, the way ChatGPT works in the background.')) { $wanted['codex'] = 1; & $npm install -g '@openai/codex' | Out-Host }
   if (-not (Find 'claude') -and (Yes 'Do you pay for Claude? If yes, install Claude Code for the terminal. It takes jobs and lets Cortex read how much of your plan is used.')) {
+    $wanted['claude'] = 1
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command 'irm https://claude.ai/install.ps1 | iex' | Out-Host
   }
   if (-not (Find 'agy') -and (Yes 'Do you use Gemini? If yes, install Antigravity CLI, the way Gemini works in the background. A normal Google account is enough, it has a free weekly amount.')) {
+    $wanted['agy'] = 1
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command 'irm https://antigravity.google/cli/install.ps1 | iex' | Out-Host
   }
 
   if (-not (Find 'grok') -and (Yes 'Do you use Grok? If yes, install Grok Build, the way Grok works in the background. A free account is enough, it has a small amount.')) {
+    $wanted['grok'] = 1
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command 'irm https://x.ai/cli/unified/install.ps1 | iex' | Out-Host
   }
+
+  # An install that failed is named at the end instead of hidden behind "Done".
+  foreach ($p in @(@('opencode', 'OpenCode (DeepSeek)'), @('codex', 'Codex (ChatGPT)'), @('claude', 'Claude Code'), @('agy', 'Antigravity CLI (Gemini)'), @('grok', 'Grok Build'))) { if ($wanted[$p[0]] -and -not (Find $p[0])) { $failed += $p[1] } }
+  if ($failed.Count) { Write-Host "Not installed: $($failed -join ', '). The rest goes on." -ForegroundColor Yellow }
 
   Say '3 of 5. Signing in. Your browser opens, and you sign in there as usual'
   $x = Find 'codex'
@@ -103,17 +111,18 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   if ($folder -and (Test-Path -LiteralPath $folder -PathType Container)) {
     $pk = ((Split-Path $folder -Leaf).ToLower() -replace '[^a-z0-9]+', '-').Trim('-'); if (-not $pk) { $pk = 'my-project' }; if ($pk.Length -gt 40) { $pk = $pk.Substring(0, 40).Trim('-') }
     $mf = Join-Path $dir 'projects.json'; $map = [ordered]@{}
-    if (Test-Path -LiteralPath $mf) { (Get-Content -LiteralPath $mf -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $map[$_.Name] = $_.Value } }
+    if (Test-Path -LiteralPath $mf) { (Get-Content -LiteralPath $mf -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $map[$_.Name] = $_.Value } }
     $map[$folder] = $pk; [IO.File]::WriteAllText($mf, ($map | ConvertTo-Json), (New-Object System.Text.UTF8Encoding($false)))
   } elseif ($folder) { Write-Host 'That folder was not found, so it was skipped. Your AI can add it later.'; $folder = '' }
 
   Say '5 of 5. Pairing with your Cortex'
-  $token = ''
-  if (Test-Path -LiteralPath $cfg) { $c = Get-Content -LiteralPath $cfg -Raw | ConvertFrom-Json; if ($c.url -eq $Url) { $token = [string]$c.token } }
+  # Each computer has its own id, so two computers don't overwrite each other. One that was set up before this keeps 'pc'.
+  $token = ''; $id = (([string]$env:COMPUTERNAME).ToLower() -replace '[^a-z0-9]+', '-').Trim('-'); if (-not $id) { $id = 'pc' }
+  if (Test-Path -LiteralPath $cfg) { $c = Get-Content -LiteralPath $cfg -Raw | ConvertFrom-Json; if ($c.url -eq $Url) { $token = [string]$c.token; if ($c.id) { $id = [string]$c.id } else { $id = 'pc' } } }
   if (-not $token) {
     $b = New-Object byte[] 32; $g = [Security.Cryptography.RandomNumberGenerator]::Create(); $g.GetBytes($b); $token = ([BitConverter]::ToString($b) -replace '-', '').ToLower()
   }
-  @{ url = $Url; key = $Key; token = $token } | ConvertTo-Json | Set-Content -LiteralPath $cfg -Encoding ASCII
+  @{ url = $Url; key = $Key; token = $token; id = $id } | ConvertTo-Json | Set-Content -LiteralPath $cfg -Encoding ASCII
   $sha = [Security.Cryptography.SHA256]::Create(); $code = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($token))) -replace '-', '').ToLower()
   $have = @(); foreach ($p in @(@('codex', 'ChatGPT'), @('opencode', 'DeepSeek'), @('grok', 'Grok'), @('claude', 'Claude'), @('agy', 'Gemini'))) { if (Find $p[0]) { $have += $p[1] } }
   $msg = "Cortex pairing code: $code`r`nComputer: $env:COMPUTERNAME`r`nInstalled: $($have -join ', ')"; if ($folder) { $msg += "`r`nProject folder: $folder (key $pk)" }
@@ -127,8 +136,14 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
     if (-not $ok) { Start-Sleep -Seconds 4 }
   }
   if (-not $ok) { Write-Host 'No answer from Cortex yet. Paste the same line again when your AI says it is paired.'; return }
-  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'cortex-helper.ps1') -Install -Url $Url -Key $Key -Token $token | Out-Host
-  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'cortex-jobs.ps1') -Install | Out-Host
-  Write-Host ''; Write-Host 'Done. You can close this window and go back to your AI chat.' -ForegroundColor Green
+  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'cortex-helper.ps1') -Install -Url $Url -Key $Key -Token $token | Out-Host; $bad = @(); if ($LASTEXITCODE -ne 0) { $bad += 'the computer helper' }
+  # Jobs use files on this computer, so only one computer should take them.
+  if (Yes 'Should your AI team do its jobs on this computer? Yes, unless another computer already does that.') {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'cortex-jobs.ps1') -Install | Out-Host; if ($LASTEXITCODE -ne 0) { $bad += 'the job runner' }
+  } else { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'cortex-jobs.ps1') -Uninstall | Out-Host }
+  Write-Host ''
+  if ($bad.Count) { Write-Host "Almost done, but this part did not start: $($bad -join ' and '). Take a screenshot of this window and send it to your AI chat. Pasting the same line again is safe." -ForegroundColor Yellow; return }
+  if ($failed.Count) { Write-Host "Done, except for: $($failed -join ', '). Take a screenshot of this window and send it to your AI chat. Pasting the same line again tries them once more." -ForegroundColor Yellow; return }
+  Write-Host 'Done. You can close this window and go back to your AI chat.' -ForegroundColor Green
 }
 Start-CortexSetup $CortexUrl $CortexKey

@@ -96,7 +96,7 @@ Connect them too. You paste one text into each project. It brings what the proje
 | --- | --- | --- | --- | --- |
 | Can be your main AI | Yes | Yes | Yes | Yes |
 | Takes jobs in the background (Windows) | Yes | Yes | Answers in text only | Answers in text only |
-| Usage is read by itself | Yes | Yes | You tell it the number | You tell it the number |
+| Usage is read by itself (on Windows) | Yes | Yes | You tell it the number | You tell it the number |
 | Your Cortex on the phone | Claude app, web page, iPhone widget | Web page on the Home Screen | Web page on the Home Screen | Web page on the Home Screen |
 | Strong at | Planning, long work, working inside your programs | Code, pictures, scheduled tasks | Gmail, Calendar, long files and videos | Live news and X |
 
@@ -109,7 +109,7 @@ Cortex is free, and Supabase has a free plan that is enough for it. You only pay
 ## Is it safe?
 
 - Your data sits in your own database. The kit sends nothing to its maker.
-- A browser or computer only gets in after you pair it with a code, and you can turn each one off.
+- A browser or computer only gets in after you pair it with a code, and you can turn them off: a browser with `mc.page_off`, all computers at once with `mc.device_off`.
 - Your AIs are told to ask you before they send, pay, post or delete anything.
 - It is built to keep passwords, card numbers and keys out. Still, don't put them in.
 - An AI that is connected to Supabase can reach what is in your Supabase account. If you keep other projects there, use a separate account for Cortex.
@@ -168,7 +168,7 @@ The [widget steps are here](EXTRAS.md#4-the-cortex-widget-on-your-iphone).
 
 **Do I have to use it from a computer?** The setup is easiest on one. After that the phone is enough.
 
-**Does it work on a Mac?** The dashboard and the memory work everywhere. The background job line is for Windows only for now. A Mac can report how it is doing with the [helper](helper/cortex-helper.sh).
+**Does it work on a Mac?** The dashboard and the memory work everywhere. The background job line is for Windows only for now. A Mac shows its processor, memory and storage on your Cortex with the [Mac helper](helper/cortex-helper.sh): your AI gives you one line for it.
 
 **What if I stop using an AI?** Your memory stays. Say "make ChatGPT my main AI" and go on there.
 
@@ -188,7 +188,7 @@ Open the dashboard and tap **Set up** in the bar at the bottom. Pick your main A
 2. **Add the tables**: in Supabase, open **SQL Editor**, paste [`setup.sql`](setup.sql), click **Run**.
 3. **Connect Supabase to your AI** (see your guide in [`start/`](start)).
 4. **Connect the dashboard.** In Claude: open the [shared page](https://claude.ai/artifact/Ej1x8dGjrTx34Y5cWhbAwe), tap **Make your own**, then **Find my projects**. Anywhere else: open the web page with your own connect link and pair it.
-5. **Tell your AIs to report** with the text in [`AI_INSTRUCTIONS.md`](AI_INSTRUCTIONS.md), and say who the manager is: `select mc.main_set('chatgpt');`
+5. **Tell your AIs to report** with the text in [`AI_INSTRUCTIONS.md`](AI_INSTRUCTIONS.md), say who the manager is: `select mc.main_set('chatgpt');`, and set your time zone and name: `select mc.settings('{"timezone":"America/Chicago","owner_name":"Dana"}');`
 6. **Windows: add the AI team and your computer.** Your AI gives you one line for PowerShell. It runs [`windows/setup.ps1`](windows/setup.ps1), which asks before each install.
 7. **Optional: AI plugins and phone capture**, two small Supabase functions: [`cortex-mcp`](supabase/functions/cortex-mcp/index.ts) and [`cortex-capture`](supabase/functions/cortex-capture/index.ts).
 
@@ -209,7 +209,7 @@ Open the dashboard and tap **Set up** in the bar at the bottom. Pick your main A
 | `select mc.board_put('{"project":"key","title":"...","sections":[...]}'::jsonb);` | Put a custom stats board on a project |
 | `select mc.vault_put('{"path":"folder/name.md","content":"..."}'::jsonb);` | Save shared memory |
 | `select * from mc.vault_search('words', true);` | Search shared memory |
-| `select mc.earn('key', 120, 'source');` | Log earnings for this month |
+| `select mc.earn('key', 120, 'source');` | Set what a source earned this month (the total so far; a new number replaces the old one) |
 | `select mc.main_set('chatgpt');` | Choose your main AI: `claude`, `chatgpt`, `gemini` or `grok` |
 | `select mc.page_pair('CODE', 'My phone');` | Let a browser open your dashboard |
 | `select mc.usage_reading(42);` | Log your weekly Claude usage percent |
@@ -243,7 +243,7 @@ ChatGPT Free and Go: OpenAI's pricing page lists Codex in the desktop app only, 
 
 ## Start over
 
-In the Supabase SQL Editor run `drop schema mc cascade; drop function if exists public.cortex_ping(text, jsonb), public.cortex_mcp(text, text, jsonb), public.cortex_capture(text, text, text), public.cortex_jobs(text, text, jsonb), public.cortex_page(text, text);` then run `setup.sql` again. To remove the Mac helper: `launchctl unload ~/Library/LaunchAgents/com.cortex.helper.plist && rm -rf ~/cortex ~/Library/LaunchAgents/com.cortex.helper.plist`. To remove the Windows helper: `powershell -ExecutionPolicy Bypass -File cortex-helper.ps1 -Uninstall`.
+In the Supabase SQL Editor run `drop schema mc cascade; drop function if exists public.cortex_ping(text, jsonb), public.cortex_mcp(text, text, jsonb), public.cortex_capture(text, text, text), public.cortex_jobs(text, text, jsonb), public.cortex_page(text, text);` then run `setup.sql` again. To remove the Mac helper: `bash ~/Cortex/cortex-helper.sh --uninstall` (set up before January 2027: `launchctl unload ~/Library/LaunchAgents/com.cortex.helper.plist; rm ~/Library/LaunchAgents/com.cortex.helper.plist`). To remove the Windows job runner and helper, paste both lines into PowerShell: `powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Cortex\cortex-jobs.ps1" -Uninstall` and `powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Cortex\cortex-helper.ps1" -Uninstall`.
 
 ## License
 

@@ -102,9 +102,18 @@ Remove-Item -LiteralPath $log, $err, $answer -ErrorAction SilentlyContinue
 
 # Paths go in through the working folder, so nothing here needs quoting.
 if ($Ai -eq 'chatgpt') {
-  # Codex keeps itself inside this folder with its own Windows sandbox.
-  if ($session) { $a = "exec --sandbox workspace-write --skip-git-repo-check --json -o ANSWER.md resume $session -" }
-  else { $a = 'exec --sandbox workspace-write --skip-git-repo-check --json -o ANSWER.md -' }
+  # Codex keeps itself inside this folder with its own Windows sandbox. Your connected apps and MCP servers (like Supabase) are off for the job.
+  $a = 'exec --sandbox workspace-write --skip-git-repo-check --disable apps --disable plugins'
+  $ch = $env:CODEX_HOME; if (-not $ch) { $ch = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.codex' }
+  $ct = Join-Path $ch 'config.toml'
+  if (Test-Path -LiteralPath $ct) {
+    $names = @([regex]::Matches([IO.File]::ReadAllText($ct), '(?m)^\s*\[\s*mcp_servers\s*\.\s*(?:"([^"]+)"|''([^'']+)''|([A-Za-z0-9_-]+))') | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value + $_.Groups[3].Value } | Select-Object -Unique)
+    foreach ($n in $names) {
+      if ($n -notmatch '^[A-Za-z0-9_-]+$') { Stop-Job "Codex has an MCP server named '$n'. Give it a name with only letters, numbers and dashes, so it can be turned off for jobs." }
+      $a += " -c mcp_servers.$n.enabled=false"
+    }
+  }
+  if ($session) { $a += " --json -o ANSWER.md resume $session -" } else { $a += ' --json -o ANSWER.md -' }
 } elseif ($Ai -eq 'deepseek') {
   # OpenCode has no sandbox, so it gets file tools only: no commands, no web, nothing outside this folder.
   $env:OPENCODE_CONFIG_CONTENT = '{"$schema":"https://opencode.ai/config.json","share":"disabled","autoupdate":false,"permission":{"*":"deny","read":"allow","edit":"allow","glob":"allow","grep":"allow","list":"allow","todowrite":"allow","external_directory":"deny","bash":"deny","webfetch":"deny","websearch":"deny","task":"deny"}}'
@@ -143,8 +152,8 @@ try {
 # Read the log: chat id, answer text and tokens.
 $in = 0; $outT = 0; $cached = 0; $msgs = 0; $usage = @(); $text = New-Object System.Collections.ArrayList; $sid = ''; $problem = ''
 $raw = ''; if (Test-Path -LiteralPath $log) { $raw = [IO.File]::ReadAllText($log) }
-$errText = ''; if (Test-Path -LiteralPath $err) { $errText = [IO.File]::ReadAllText($err) }
-if ('grok', 'claude', 'gemini' -ccontains $Ai) { $lines = @($raw) } else { $lines = $raw -split "`r?`n" }
+$errText = ''; if (Test-Path -LiteralPath $err) { $errText = [IO.File]::ReadAllText($err).Replace([string][char]0, '') }
+$raw = $raw.Replace([string][char]0, ''); if ('grok', 'claude', 'gemini' -ccontains $Ai) { $lines = @($raw) } else { $lines = $raw -split "`r?`n" }
 foreach ($l in $lines) {
   if (-not $l.Trim().StartsWith('{')) { continue }
   try { $e = $l | ConvertFrom-Json } catch { continue }
@@ -213,6 +222,7 @@ if ($Ai -eq 'chatgpt') {
 if ($ResultFile) {
   # What the job runner sends to Cortex: the answer, plus small text files, so your main AI can check the work from any device.
   $body = ''; if ($hasAnswer) { $body = [IO.File]::ReadAllText($answer) }
+  if ($body.Length -gt 120000) { $body = $body.Substring(0, 120000) + "`n`n(The rest of this long answer is in ANSWER.md on the computer.)" }
   $body += "`n`nFolder on the computer: $jobDir`n"
   $room = 90000; $fence = '~~~'
   foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $jobDir 'out') -Recurse -File | Sort-Object Length | Select-Object -First 60)) {
@@ -221,6 +231,7 @@ if ($ResultFile) {
       $t = [IO.File]::ReadAllText($f.FullName); $room -= $t.Length; $body += "$fence`n$t`n$fence`n"
     }
   }
+  $body = $body.Replace([string][char]0, '')  # the database can't store this character
   $kind = 'failed'; if ($state -like 'READY*') { $kind = 'done' } elseif ($limit) { $kind = 'limit' }
   $why2 = ''; if ($kind -ne 'done') { $why2 = ($state + ' ' + ($problem + ' ' + $errText).Trim()); if ($why2.Length -gt 700) { $why2 = $why2.Substring(0, 700) } }
   $r = @{ state = $kind; result = $body; note = $why2; session = [bool](Test-Path -LiteralPath $sessionPath); usage = @($usage) }
