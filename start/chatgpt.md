@@ -58,7 +58,7 @@ Your AI may ask for your OK when it saves something. Say yes to what you asked f
 
 ## What ChatGPT can also do with your Cortex
 
-- **Codex** is ChatGPT working on your computer. It takes jobs from your job line in the background. OpenAI lists the terminal version for Plus and higher. The setup tests yours.
+- **Codex** is ChatGPT working on your computer. It takes jobs from your job line in the background. Free and Go accounts can usually sign in too, but OpenAI only promises the terminal version on Plus and higher. The setup tests yours.
 - **Scheduled tasks**: OpenAI lists 3 on Free and Go, 5 on Plus, 15 on Pro. Use one for a daily "what waits on me" check.
 - **Widgets**: ChatGPT's own iPhone widgets show its usage and shortcuts, not your Cortex numbers. Put the dashboard on your Home Screen instead: [steps](../EXTRAS.md#your-dashboard-on-any-phone).
 - **Pictures**: let ChatGPT make the images for your projects, and let your main AI write the briefs.

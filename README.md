@@ -74,14 +74,14 @@ Each guide has the exact clicks and the **two things to paste**. The dashboard t
 
 ### Do the helpers need a paid plan?
 
-No. Only your main AI should be one you can use a lot. The others can help on free accounts, from the terminal, without opening a browser tab:
+**No. For Gemini and Grok, all you do is make a free account and sign in.** You need no paid plan. If a page asks for a card, skip it. They then take jobs in the terminal, without a browser tab. Only your main AI should be one you can use a lot.
 
 | Helper | Free account works? | How much |
 | --- | --- | --- |
 | **DeepSeek** | Yes, no account needed | A daily amount |
-| **Gemini** | Yes, with a normal Google account | A weekly amount. Google doesn't publish the number |
-| **Grok** | Probably. xAI lists a free plan for Grok Build, but doesn't say if the terminal is included | A small amount, number not published |
-| **ChatGPT** | Free and Go: OpenAI lists the desktop app only, some people report the terminal works too | Depends on the plan |
+| **Gemini** | Yes, make a free Google account and sign in | A weekly amount. Google doesn't publish the number |
+| **Grok** | Yes, make a free Grok account and sign in | A small amount, number not published |
+| **ChatGPT (Codex)** | Usually. People report that Free and Go accounts can sign in to the terminal version, but OpenAI's price page only promises the desktop app | A small amount on Free, more on Go. Numbers not published |
 | **Claude** | No, Claude Code needs Pro or higher | Depends on the plan |
 
 The setup asks about each one, signs you in, and tests it with a tiny job. If a free account is refused, that AI is turned off and nothing else changes. Nothing here starts a paid plan.
@@ -220,7 +220,7 @@ Your main AI is the manager and hands small jobs to the others, so a small plan 
 - `select mc.ai_status();` says who has room and the pace: who to push so nothing is left at the reset, who to save, and when your main AI itself should hold back. `select mc.ai_set('{"ai":"grok","on":true,"plan":"trial"}');` adds an AI. `select mc.priority_set('my-game','high');` sets which project goes first.
 - The rules every AI follows are saved in your vault as `ai-team.md` ([copy here](windows/ai-team.md)).
 
-ChatGPT Go: OpenAI's pricing page lists Codex for Go in the desktop app only, while some Go users report the terminal version works. The setup tests it and turns it off if your plan refuses. Terms and free limits change, so check them now and then.
+ChatGPT Free and Go: OpenAI's pricing page lists Codex in the desktop app only, while people report that signing in to the terminal version works too. The setup tests it and turns it off if your plan refuses. Terms and free limits change, so check them now and then.
 
 ## Files
 

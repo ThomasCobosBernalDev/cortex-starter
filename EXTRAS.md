@@ -99,7 +99,7 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Cortex\cortex-jobs.ps
 ```
 
 ## 11. Add another AI, also with a free account
-Gemini, Grok and DeepSeek can take jobs in the terminal on a free account. Paste this to your main AI:
+Gemini and Grok take jobs in the terminal on a free account: make one and sign in. If a page asks for a card, skip it. DeepSeek needs no account at all. Paste this to your main AI:
 
 ```
 Add Gemini and Grok to my AI team with my free accounts, so they take jobs in the terminal and not in a browser. Don't suggest paid plans.

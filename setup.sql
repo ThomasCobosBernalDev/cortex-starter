@@ -1334,6 +1334,11 @@ begin
   insert into mc.ai_usage as u (ai, win, pct, resets_at, source) values (v_ai, v_win, v_pct, v_reset, left(p->>'source', 60))
   on conflict (ai, win) do update set pct = excluded.pct, source = excluded.source, updated_at = now(),
     resets_at = coalesce(excluded.resets_at, case when u.resets_at > now() then u.resets_at end);
+  -- Claude's own reset time also sets the day and hour your Cortex week starts.
+  if v_ai = 'claude' and v_win = 'week' and v_reset between now() and now() + interval '8 days' then
+    insert into mc.config (k, v) values ('week_reset', lower(to_char(date_trunc('minute', v_reset + interval '30 seconds') at time zone mc.tz(), 'dy HH24:MI')))
+    on conflict (k) do update set v = excluded.v where mc.config.v is distinct from excluded.v;
+  end if;
   if v_ai = 'claude' and v_win = 'week' then perform mc.usage_reading(v_pct); end if;
   return v_ai || ' ' || v_win || ' ' || round(v_pct) || '% used';
 end $$;

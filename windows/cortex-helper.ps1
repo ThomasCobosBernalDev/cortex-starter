@@ -75,14 +75,21 @@ function Read-Program([string]$exe, [string]$arguments, [string[]]$lines, [strin
   }
   return $out.ToString()
 }
-# "Jan 7, 9am", "Jan 7 at 9:30am" or "3pm", in this computer's time.
-function Read-Reset([string]$s) {
-  if ($s -notmatch '(?i)(?:(?<mon>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(?<day>\d{1,2})\D{1,6})?(?<h>\d{1,2})(?::(?<m>\d{2}))?\s*(?<ap>[ap])m') { return $null }
+# "Jan 7, 9am", "Jan 7 at 9:30am", "Jan 4, 2027 at 4am", "Mon 4am" or "3pm", in this computer's time.
+# $week: a weekly reset with only a clock time has no day, so it is skipped instead of guessed.
+function Read-Reset([string]$s, [bool]$week = $false) {
+  if ($s -notmatch '(?i)(?:(?<mon>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(?<day>\d{1,2})(?:,?\s+(?<y>20\d{2}))?\D{1,6}|\b(?<dow>mon|tue|wed|thu|fri|sat|sun)[a-z]*\D{1,6})?\b(?<h>\d{1,2})(?::(?<m>\d{2}))?\s*(?<ap>[ap])m') { return $null }
   $g = $Matches; $now = Get-Date; $h = [int]$g.h % 12; if ($g.ap -match '(?i)p') { $h += 12 }; $min = 0; if ($g.m) { $min = [int]$g.m }
   if ($g.mon) {
     $mi = 1 + [array]::IndexOf(@('jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'), $g.mon.ToLower()); if ($mi -lt 1) { return $null }
-    $w = Get-Date -Year $now.Year -Month $mi -Day ([int]$g.day) -Hour $h -Minute $min -Second 0; if ($w -lt $now.AddDays(-60)) { $w = $w.AddYears(1) }
+    $yr = $now.Year; if ($g.y) { $yr = [int]$g.y }
+    $w = Get-Date -Year $yr -Month $mi -Day ([int]$g.day) -Hour $h -Minute $min -Second 0; if (-not $g.y -and $w -lt $now.AddDays(-60)) { $w = $w.AddYears(1) }
+  } elseif ($g.dow) {
+    $w = Get-Date -Hour $h -Minute $min -Second 0
+    while ($w -lt $now -or $w.DayOfWeek.ToString().Substring(0, 3) -ne $g.dow) { $w = $w.AddDays(1) }
+  } elseif ($week -or $s -match '(?i)\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d') { return $null
   } else { $w = Get-Date -Hour $h -Minute $min -Second 0; if ($w -lt $now) { $w = $w.AddDays(1) } }
+  if ($week -and ($w -lt $now.AddMinutes(-5) -or $w -gt $now.AddDays(8))) { return $null }
   return [long][math]::Floor(($w.ToUniversalTime() - (New-Object DateTime 1970, 1, 1, 0, 0, 0, ([DateTimeKind]::Utc))).TotalSeconds)
 }
 $mark = Join-Path $dir 'usage-read.txt'
@@ -95,7 +102,7 @@ if ($Install -or -not (Test-Path -LiteralPath $mark) -or (Get-Item -LiteralPath 
       $o = Read-Program $exe '-p "/usage" --strict-mcp-config' @() '' 40
       foreach ($x in [regex]::Matches($o, '(?is)current (?<k>session|week \(all models\))(?:(?!current ).)*?(?<p>\d+(?:\.\d+)?)\s*% used(?<r>(?:(?!current ).){0,120})')) {
         $e = @{ ai = 'claude'; win = 'week'; pct = [double]$x.Groups['p'].Value }; if ($x.Groups['k'].Value -eq 'session') { $e.win = '5h' }
-        $r = Read-Reset $x.Groups['r'].Value; if ($r) { $e.resets_at = $r }; [void]$use.Add($e)
+        $r = Read-Reset $x.Groups['r'].Value ($e.win -eq 'week'); if ($r) { $e.resets_at = $r }; [void]$use.Add($e)
       }
     }
   } catch { }
