@@ -91,6 +91,8 @@ First check if that AI can connect Supabase itself (see [`start/`](start)), beca
 ## 9. Save a thought from your phone
 It is part of the same step 7. Then open **Add a chat** on your Cortex page and follow the phone capture card.
 
+**Links and videos:** open **Saved** on your Cortex page and click **Save from Chrome or iPhone**. It gives you a button for your browser and a Share button for your iPhone. Without it, paste a link on the Saved page or tell your main AI to save it.
+
 ## 10. The job line
 It is part of the setup: jobs for your other AIs wait in your Cortex, and your computer starts them without using any AI, also while your main AI is at its limit. A job stopped by a 5-hour limit goes on after the reset. Ask your AI "what is in the job line?", or say "pause the job line". To turn it off on the computer:
 

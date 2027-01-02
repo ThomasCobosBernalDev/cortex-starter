@@ -156,6 +156,22 @@ Open a project and its map shows every step, where it branches, what is running 
 |---|---|
 | ![Projects](docs/projects.jpg) | ![AI usage](docs/usage.jpg) |
 
+### Every job, and every link you want your AIs to see
+
+**Jobs** shows what each AI was asked, its answer and where the files are. A job that stops early goes on by itself: once more with the same AI, then with the backup. **Saved** keeps links and videos. Your main AI reads them in your next chat and sorts them by project.
+
+| | |
+|---|---|
+| ![Jobs](docs/jobs.jpg) | ![Saved](docs/saved.jpg) |
+
+### Make it yours
+
+Colors, wallpapers of Rome, cities, castles and nature, and a Glass slider that shows more or less of the picture.
+
+| | |
+|---|---|
+| ![Castle wallpaper](docs/wallpaper-castle.jpg) | ![Golden Rome wallpaper](docs/wallpaper-rome.jpg) |
+
 ## On your phone
 
 Open the web page on any iPhone or Android, pair it once, and add it to your Home Screen: [steps](EXTRAS.md#your-dashboard-on-any-phone).
@@ -211,6 +227,8 @@ Open the dashboard and tap **Set up** in the bar at the bottom. Pick your main A
 | `select mc.report('{"project":"key","node":"step","state":"running","detail":"..."}'::jsonb);` | Report a step: `running`, `waiting`, `done`, `error` or `scheduled` |
 | `select mc.note('key','id','Title','one or two lines');` | Save a lasting fact about a project |
 | `select mc.board_put('{"project":"key","title":"...","sections":[...]}'::jsonb);` | Put a custom stats board on a project |
+| `select mc.save_link('{"url":"https://...","project":"key"}');` | Keep a link. Your main AI reads it and saves what matters with `mc.saved_read` |
+| `select mc.job_person('key','G-12','what you have to do');` | A job only you can solve shows up under Needs you |
 | `select mc.vault_put('{"path":"folder/name.md","content":"..."}'::jsonb);` | Save shared memory |
 | `select * from mc.vault_search('words', true);` | Search shared memory |
 | `select mc.earn('key', 120, 'source');` | Set what a source earned this month (the total so far; a new number replaces the old one) |
@@ -239,6 +257,8 @@ ChatGPT Free and Go: OpenAI's pricing page lists Codex in the desktop app only, 
 - `EXTRAS.md`: phone, alerts, widgets, schedules and more, with prompts.
 - `AI_INSTRUCTIONS.md`: the text that makes every chat use your Cortex.
 - `index.html`: the dashboard, for Claude and as a web page.
+- `wp/`: the wallpapers. Their licenses are in [`wp/CREDITS.md`](wp/CREDITS.md).
+- `updates/` and `UPDATE.md`: how a Cortex that is already set up gets the newest version.
 - `setup.sql`: the database setup. Safe to run again; it never deletes data.
 - `supabase/functions/`: the AI plugins and phone capture add-ons.
 - `widget/`: the iPhone widget for the Claude app.
@@ -251,4 +271,4 @@ In the Supabase SQL Editor run `drop schema mc cascade; drop function if exists 
 
 ## License
 
-MIT. Built with Claude. Not made or endorsed by Anthropic, OpenAI, Google, xAI, DeepSeek or Supabase.
+MIT, except the wallpapers ([credits](wp/CREDITS.md)). Built with Claude. Not made or endorsed by Anthropic, OpenAI, Google, xAI, DeepSeek or Supabase.

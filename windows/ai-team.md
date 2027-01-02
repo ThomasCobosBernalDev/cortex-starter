@@ -22,7 +22,7 @@ A starting split, not a law. If another AI keeps doing a job better, change this
 
 ## Give jobs through the job line, not in a browser
 A browser costs Claude a lot of usage and leaves tabs open. Put jobs in line instead. The owner's computer picks them up by itself, starts the other AIs (ChatGPT, Claude, Gemini, Grok or DeepSeek) in the terminal, and saves the answer in Cortex. It uses no Claude, so the line goes on while Claude is at its limit or closed. It works from any chat, also from a phone.
-select mc.ai_job_add('{"project":"KEY","job":"G-12","ai":"deepseek","backup":"chatgpt","prompt":"...","dont":"...","files":["C:\\Games\\a.cpp"]}');
+select mc.ai_job_add('{"project":"KEY","job":"G-12","title":"Fix the pit stop timer","ai":"deepseek","backup":"chatgpt","prompt":"...","dont":"...","files":["C:\\Games\\a.cpp"]}');
 1. The prompt says what to make, the file names and the finish line. The AI has no memory of your chat. Ask it to save its work in steps, so a stop halfway loses little.
 2. "dont" is required: the files, topics and actions that are off limits in this job.
 3. "files" are full paths on the computer, inside a folder listed in Cortex\projects.json. The AI gets copies, never the real files.

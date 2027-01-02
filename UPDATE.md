@@ -26,7 +26,9 @@ The newest version is in https://raw.githubusercontent.com/ThomasCobosBernalDev/
 - **`has_jan_1_fixes` is false:** they need the whole `setup.sql` once. It keeps their data. If you changed functions in schema `mc` yourself, save those first with `mc.vault_put`, because this refreshes them. Then:
   1. They open https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/setup.sql , press **Ctrl + A**, then **Ctrl + C**.
   2. They open `https://supabase.com/dashboard/project/PROJECT_ID/sql/new` (fill in the real project ID), click in the big empty box, press **Ctrl + V**, and click **Run**.
-- **Then, in every case:** run each file in `updates/` that is newer than their `kit_version`, oldest first (with no version, all of them). They are small, so run them yourself. They don't overwrite rules the owner changed. Now: https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/updates/2027-01-02.sql
+- **Then, in every case:** run each file in `updates/` that is newer than their `kit_version`, oldest first (with no version, all of them). They are small, so run them yourself. They don't overwrite rules the owner changed. Now, in this order:
+  1. https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/updates/2027-01-02.sql
+  2. https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/updates/2027-01-02-2.sql (if they just ran the whole `setup.sql`, they already have this one)
 - Check: the query from step 1 shows the newest version and `true`, and `select mc.brief();` answers.
 
 ### 3. The dashboard
@@ -35,11 +37,11 @@ The newest version is in https://raw.githubusercontent.com/ThomasCobosBernalDev/
 **They open it inside Claude:** a copy made with **Make your own** or **Duplicate** stays at the version it was copied from, and is often called "Cortex starter copy". Update that same copy, so its link and its phone bookmark stay:
 1. Find it with your artifact tools: their own artifact named "Cortex", "Cortex starter copy" or similar. If there are several, ask which one they open. Never update one that belongs to someone else.
 2. If you or they changed the page itself, say so first, because the new page replaces it. Changes to projects, names and data are in the database and stay.
-3. Download https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/index.html to a file with a command, don't read it into the chat (it is over 1 MB).
-4. Publish that file as `index.html` to the **same** artifact, with the title **Cortex**. Change nothing else. Its Supabase permission stays as it is.
+3. Download https://github.com/ThomasCobosBernalDev/cortex-starter/archive/refs/heads/main.zip with a command and unpack it. Don't read `index.html` into the chat (it is over 1 MB).
+4. Publish `index.html` and every picture in the folder `wp` (61 files, keep their paths, like `wp/rome.jpg` and `wp/t/rome.jpg`) to the **same** artifact in one go, with the title **Cortex**. Without the pictures the wallpapers stay dark, everything else works. Change nothing else. Its Supabase permission stays as it is.
 5. Have them close and reopen it. If it shows **Demo data**: **Set up**, step 4, **Find my projects**, **cortex**.
 
-If you have no tools to publish artifacts, or can't download the file: they open https://claude.ai/artifact/Ej1x8dGjrTx34Y5cWhbAwe , click **Make your own** (or **Duplicate**), allow Supabase, and use the new copy from then on. Help them rename it to **Cortex** from the menu next to its name, and keep the old one until the new one shows their data.
+If you have no tools to publish artifacts, or can't download the files: they open https://claude.ai/artifact/Ej1x8dGjrTx34Y5cWhbAwe , click **Make your own** (or **Duplicate**), allow Supabase, and use the new copy from then on. Help them rename it to **Cortex** from the menu next to its name, and keep the old one until the new one shows their data.
 
 ### 4. The computer (Windows)
 Needed when the computer was set up before January 2, 2027, or when a change below says so. Give them the line from START_HERE.md, step 4, with their project's address and **publishable** key filled in. They paste it in PowerShell. Pasting it again is safe: it keeps the pairing when it can, and scripts that were changed are saved in `Cortex\my-changes`. Look there afterwards and put back only what the new version doesn't already fix.
@@ -57,12 +59,20 @@ Tell them in a few lines what is new, what you checked and what you didn't. Then
 - **No:** they say "update my Cortex" when they want it.
 
 ```
-Check my Cortex for updates. Compare kit_version in mc.config on my Supabase project named cortex with https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/VERSION . If they are the same, stop and say nothing. If there is a newer one, read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/UPDATE.md and do the parts you can do alone: the small files in updates/ and the dashboard. Read each file first. Stop and ask me if it deletes data, sends data anywhere, needs a password, or would replace something I changed. Then tell me in two lines what is new and if there is anything I have to click.
+Check my Cortex for updates. Compare kit_version in mc.config on my Supabase project named cortex with https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/VERSION . If they are the same, stop and say nothing. If there is a newer one, read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/UPDATE.md and do the parts you can do alone: the small files in updates/ and the dashboard with its pictures. Read each file first. Stop and ask me if it deletes data, sends data anywhere, needs a password, or would replace something I changed. Then tell me in two lines what is new and if there is anything I have to click.
 ```
 
 Turn it on only after a clear yes, and tell them how to switch it off.
 
 ## What changed
+
+### 2027-01-02-2
+- **Jobs page:** every job the other AIs did, with its number, the AI, a plain name, the full answer and where the files are.
+- **Jobs that stop early go on by themselves:** once more in the same chat, then to the backup AI. What is still unfinished goes to your main AI. You only see it when it needs a password, a payment or a decision.
+- **Saved page:** keep a link or a video, and your main AI reads it the next time you chat about that project. It reads what it can open, and says so when it could not see a part, like the pictures in a video.
+- **New look:** the menu is always open, new project icons, 12 colors, wallpapers in sections and a Glass slider.
+- **The day on Overview:** a timeline of what ran and when.
+- (`updates/2027-01-02-2.sql`, the dashboard with its `wp` folder. Nothing to do on the computer.)
 
 ### 2027-01-02
 - **AI team takes the initiative:** new rules in `ai-team.md`, so your main AI keeps the other AIs busy without being asked, solves half-finished jobs itself, and calls jobs by a plain name. (`updates/2027-01-02.sql`)
