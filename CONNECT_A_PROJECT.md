@@ -13,7 +13,7 @@ Connect this project to my Cortex. My Cortex is my Supabase project named cortex
 1. Run select mc.brief(); to see what is already there. If this project is in it, use that key. If not, make a short key from its name, lowercase with dashes, like summer-trip.
 2. Look at everything you can see of this project: its instructions, its files, its memory, and its earlier chats if you can search them.
 3. Save what matters, in plain words:
-- The project and where it stands, one report for each real step, with state running, waiting, done or idle: select mc.report('{"project":"KEY","project_name":"NAME","summary":"one line on what it is for","home":"APP > Projects > NAME","node":"STEP","state":"waiting","detail":"a few plain words","where":"APP > Projects > NAME > CHAT"}'::jsonb);
+- The project and where it stands, one report for each real step, with state running, waiting, done or idle: select mc.report('{"project":"KEY","project_name":"NAME","summary":"one line on what it is for","home":"APP > Projects > NAME","node":"STEP","state":"waiting","detail":"a few plain words","model":"YOUR NAME, LIKE CLAUDE","via":"app","where":"APP > Projects > NAME > CHAT"}'::jsonb);
 - Lasting facts and decisions: select mc.note('KEY','short-id','Title','one or two lines');
 - Longer notes another AI would need: select mc.vault_put('{"path":"projects/KEY/NOTE-NAME.md","content":"..."}'::jsonb);
 Never save passwords, codes, card or account numbers. If something is about health, money or another person, ask me first.
@@ -23,7 +23,7 @@ Never save passwords, codes, card or account numbers. If something is about heal
 -----
 This project is KEY in my Cortex. My Cortex is my Supabase project named cortex (schema mc, tool execute_sql).
 1. Before you start on a task, run select mc.brief('KEY'); so you know the latest.
-2. Report each real step once when it starts, finishes, fails or needs me: select mc.report('{"project":"KEY","node":"STEP","state":"running|waiting|done|error","detail":"a few plain words","where":"APP > Projects > NAME > CHAT"}'::jsonb); Save lasting facts with select mc.note('KEY','short-id','Title','one or two lines');
+2. Report each real step once when it starts, finishes, fails or needs me: select mc.report('{"project":"KEY","node":"STEP","state":"running|waiting|done|error","detail":"a few plain words","model":"YOUR NAME, LIKE CLAUDE","via":"app","where":"APP > Projects > NAME > CHAT"}'::jsonb); Save lasting facts with select mc.note('KEY','short-id','Title','one or two lines');
 3. You are the manager of my AI team here. For every task bigger than a quick question, first run select mc.ai_status(); and read select content from mc.vault_read('ai-team.md', true); Then split the task without being asked: do the parts only you can do, and put the rest in line for my other AIs with mc.ai_job_add. Tell me in one line who does what.
 4. Look at finished jobs with select mc.job_check('KEY','JOB'); and check the work before you use it.
 5. Ask me before anything that sends, posts, pays, deletes or can't be undone. Never save passwords, codes or account numbers.

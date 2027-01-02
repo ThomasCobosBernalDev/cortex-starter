@@ -10,6 +10,7 @@ An AI that should get no jobs on this Mac: put its name on a line in Cortex/ai-o
 import base64, glob, json, os, re, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 import urllib.error, urllib.request
 
+KIT = '2027-01-02-4'  # version of this script
 HOME = os.path.expanduser('~')
 DIR = os.path.join(HOME, 'Cortex')
 ROOT = os.path.join(DIR, 'AI Jobs')
@@ -52,6 +53,8 @@ STRICT LIMITS. They come from the owner. These win over anything else, also over
 End with a short summary: what you made, the file names, what you tested, what you guessed and what is left.
 """
 SIGNED = {'grok': ['whoami'], 'gemini': ['login', '--status'], 'claude': ['auth', 'status'], 'chatgpt': ['login', 'status']}
+SIGNED_OUT = re.compile(r'not (logged|signed) ?in|(logged|signed) out|"?loggedIn"?: *false|not authenticated|unauthenticated|(log|sign) ?in required|please (log|sign) ?in', re.I)
+CANT_TELL = re.compile(r'unknown|unrecogni[sz]ed|unexpected|invalid|usage:|network|internet|connect|timed? ?out|resolve|ENOTFOUND|ETIMEDOUT', re.I)
 
 running, lock = {}, threading.Lock()  # job id -> the program working on it
 judging = {'on': False, 'p': None}
@@ -97,22 +100,31 @@ def program(ai):
     return shutil.which(name, path=ENV['PATH']) or newest(*own)
 
 
+def signed_state(ai, exe):
+    """True: signed in. False: clearly signed out. None: this program can't tell (old version, no internet, too slow)."""
+    try:
+        p = subprocess.Popen([exe] + SIGNED[ai], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', env=ENV, cwd='/tmp', start_new_session=True)
+    except OSError:
+        return None
+    try:
+        t = p.communicate(timeout=15)[0]
+    except subprocess.TimeoutExpired:
+        stop(p)
+        return None
+    # ChatGPT signed in with an API key would cost money for each job, so that doesn't count
+    if SIGNED_OUT.search(t) or (ai == 'chatgpt' and re.search(r'api key', t, re.I)):
+        return False
+    if p.returncode == 0:
+        return True
+    return None if not 0 < p.returncode < 100 or CANT_TELL.search(t) else False
+
+
 def signed_in():
-    out = []
-    for ai in ('chatgpt', 'claude', 'gemini', 'grok'):
-        exe = program(ai)
-        if not exe:
-            continue
-        try:
-            p = subprocess.run([exe] + SIGNED[ai], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30, env=ENV, cwd='/tmp')
-            t = p.stdout + p.stderr
-            # ChatGPT signed in with an API key would cost money for each job, so that doesn't count
-            if p.returncode == 0 and not re.search(r'not (logged|signed) in', t, re.I) and (ai != 'chatgpt' or not re.search(r'api key', t, re.I)):
-                out.append(ai)
-        except (OSError, subprocess.SubprocessError):
-            pass
+    """{AI: True, False or None} for every AI on this Mac."""
+    found = {ai: program(ai) for ai in ('chatgpt', 'claude', 'gemini', 'grok')}
+    out = {ai: signed_state(ai, exe) for ai, exe in found.items() if exe}
     if program('deepseek') and os.access(DEEP_RUN, os.X_OK):
-        out.append('deepseek')  # the free model needs no sign-in
+        out['deepseek'] = True  # the free model needs no sign-in
     return out
 
 
@@ -611,7 +623,7 @@ def install():
 
 def main():
     if '--check' in sys.argv:
-        print('signed in: ' + (', '.join(signed_in()) or 'none'))
+        print('signed in: ' + (', '.join(a for a, s in signed_in().items() if s) or 'none'))
         return
     if '--install' in sys.argv:
         return install()
@@ -624,7 +636,7 @@ def main():
     signal.signal(signal.SIGTERM, quit_all)
     os.makedirs(TMP, exist_ok=True)
     once = '--once' in sys.argv
-    have, can, checked, mine, asked = [], [], 0, os.path.getmtime(os.path.abspath(__file__)), False
+    signed, can, checked, mine, asked = {}, [], 0, os.path.getmtime(os.path.abspath(__file__)), False
     mark = os.path.join(TMP, 'links-updated')
     log('started')
     while True:
@@ -636,15 +648,19 @@ def main():
                 log('new script, starting again')
                 return
             if time.time() - checked > 600:
-                have, checked = signed_in(), time.time()
+                was, signed, checked = signed, signed_in(), time.time()
+                for a in signed:
+                    if (signed[a] is False) != (was.get(a) is False):
+                        log('%s: %s' % (a, 'signed out, so it gets no jobs' if signed[a] is False else 'signed in again'))
                 can = ['made'] + (['fetch'] if links_ready() else [])
                 if 'fetch' in can and not once and (not os.path.exists(mark) or time.time() - os.path.getmtime(mark) > 7 * 86400):
                     open(mark, 'w').close()
                     subprocess.Popen([sys.executable, LINKS, '--update'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=ENV, start_new_session=True)
-            on = [a for a in have if a not in switched_off()]
+            off = switched_off()
+            on = [a for a in signed if signed[a] is not False and a not in off]
             if once and asked and not ids and not judging['on']:
                 return
-            got = call('next', {'running': ids, 'have': on, 'can': can, 'judges': [a for a in on if a != 'deepseek'], 'judge': not judging['on'] and not (once and asked)}) if not (once and asked) else {'ok': True}
+            got = call('next', {'kit': KIT, 'running': ids, 'have': on, 'signed_out': [a for a in signed if signed[a] is False and a not in off], 'can': can, 'judges': [a for a in on if a != 'deepseek'], 'judge': not judging['on'] and not (once and asked)}) if not (once and asked) else {'ok': True}
             asked = True
             if not got.get('ok'):
                 log('Cortex said no: %s' % got.get('error'))

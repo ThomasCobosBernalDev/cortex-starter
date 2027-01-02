@@ -7,7 +7,10 @@
 # Turn it off:  powershell -ExecutionPolicy Bypass -File cortex-jobs.ps1 -Uninstall
 # Works with the PowerShell that comes with Windows (5.1). Keep this file plain ASCII.
 param([switch]$Install, [switch]$Uninstall, [switch]$Once)
+$kit = '2027-01-02-4'  # version of this script
 $ErrorActionPreference = 'Stop'
+# The AIs never get a key from your environment: an API key could cost real money.
+foreach ($n in @([Environment]::GetEnvironmentVariables().Keys)) { if ($n -match '(KEY|TOKEN|SECRET|PASSWORD)') { [Environment]::SetEnvironmentVariable($n, $null) } }
 $dir = Join-Path $env:USERPROFILE 'Cortex'
 $me = Join-Path $dir 'cortex-jobs.ps1'
 $ask = Join-Path $dir 'ask-ai.ps1'
@@ -66,9 +69,25 @@ function Log([string]$m) {
   if ((Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).Length -gt 1MB) { Move-Item -LiteralPath $log -Destination "$log.old" -Force }
   Add-Content -LiteralPath $log -Value ((Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + '  ' + $m) -Encoding UTF8
 }
-function Installed([string]$n) {
-  if (Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $env:OS -ne 'Windows_NT' -or $_.Source -match '\.(exe|cmd)$' }) { return $true }
-  return $false
+function Find-Program([string]$n) {
+  $f = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $env:OS -ne 'Windows_NT' -or $_.Source -match '\.(exe|cmd)$' } | Select-Object -First 1
+  if ($f) { return $f.Source }
+}
+# Is this AI signed in? 'yes', 'no' (clearly signed out), or '' when the program can't tell: an old version, no internet, or too slow.
+function Signed-In([string]$ai, [string]$exe) {
+  try {
+    $i = New-Object Diagnostics.ProcessStartInfo
+    $i.FileName = $exe; $i.Arguments = @{ chatgpt = 'login status'; claude = 'auth status'; gemini = 'login --status'; grok = 'whoami' }[$ai]; $i.WorkingDirectory = $tmp; $i.UseShellExecute = $false; $i.CreateNoWindow = $true
+    $i.RedirectStandardInput = $true; $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true
+    $q = [Diagnostics.Process]::Start($i); $o = $q.StandardOutput.ReadToEndAsync(); $e = $q.StandardError.ReadToEndAsync(); $q.StandardInput.Close()
+    if (-not $q.WaitForExit(15000)) { if ($env:OS -eq 'Windows_NT') { & cmd.exe /c "taskkill /T /F /PID $($q.Id) >nul 2>&1" } else { $q.Kill($true) }; return '' }
+    $t = ''; foreach ($r in $o, $e) { if ($r.Wait(3000)) { $t += $r.Result + "`n" } }
+  } catch { return '' }
+  # ChatGPT signed in with an API key would cost money for each job, so that doesn't count.
+  if ($t -match 'not (logged|signed) ?in|(logged|signed) out|"?loggedIn"?: *false|not authenticated|unauthenticated|(log|sign) ?in required|please (log|sign) ?in' -or ($ai -eq 'chatgpt' -and $t -match 'api key')) { return 'no' }
+  if ($q.ExitCode -eq 0) { return 'yes' }
+  if ($q.ExitCode -lt 0 -or $q.ExitCode -ge 100 -or $t -match 'unknown|unrecogni[sz]ed|unexpected|invalid|usage:|network|internet|connect|timed? ?out|resolve|ENOTFOUND|ETIMEDOUT') { return '' }
+  return 'no'
 }
 # Files may only come from the folders you listed in projects.json, or from earlier jobs.
 function File-Problem([string[]]$list) {
@@ -147,7 +166,7 @@ function Look-Links {
   }
   return @('made', 'fetch')
 }
-$judge = $null; $asked = $false
+$judge = $null; $asked = $false; $signed = @{}; $signedAt = [datetime]::MinValue
 $shell = (Get-Process -Id $PID).Path
 $running = @{}; $waiting = New-Object Collections.ArrayList
 Log 'started'
@@ -189,9 +208,18 @@ while ($true) {
       elseif ($no -gt 10) { $waiting.Remove($o) }
     }
     if ($off) { throw 'this computer is turned off in Cortex. Results are kept until the setup line is pasted again' }
-    $have = @(); if (Installed 'codex') { $have += 'chatgpt' }; if (Installed 'claude') { $have += 'claude' }; if (Installed 'agy') { $have += 'gemini' }; if (Installed 'opencode') { $have += 'deepseek' }; if (Installed 'grok') { $have += 'grok' }
+    if ($signedAt -lt (Get-Date).AddMinutes(-10)) {
+      foreach ($x in @(@('chatgpt', 'codex'), @('claude', 'claude'), @('gemini', 'agy'), @('grok', 'grok'))) {
+        $exe = Find-Program $x[1]; $now = ''; if ($exe) { $now = Signed-In $x[0] $exe }
+        if (($now -eq 'no') -ne ($signed[$x[0]] -eq 'no')) { if ($now -eq 'no') { Log "$($x[0]): signed out, so it gets no jobs" } else { Log "$($x[0]): not signed out any more" } }
+        $signed[$x[0]] = $now
+      }
+      $signedAt = Get-Date
+    }
+    $have = @(); if (Find-Program 'codex') { $have += 'chatgpt' }; if (Find-Program 'claude') { $have += 'claude' }; if (Find-Program 'agy') { $have += 'gemini' }; if (Find-Program 'opencode') { $have += 'deepseek' }; if (Find-Program 'grok') { $have += 'grok' }
     $offAi = @(); $of = Join-Path $dir 'ai-off.txt'; if (Test-Path -LiteralPath $of) { $offAi = @(Get-Content -LiteralPath $of | ForEach-Object { $_.Trim().ToLower() }) }
-    $have = @($have | Where-Object { $offAi -notcontains $_ })
+    $out = @($have | Where-Object { $offAi -notcontains $_ -and $signed[$_] -eq 'no' })
+    $have = @($have | Where-Object { $offAi -notcontains $_ -and $signed[$_] -ne 'no' })
     if ($canAt -lt (Get-Date).AddMinutes(-10)) { $can = @(Look-Links); $canAt = Get-Date }
     # the answer to a question of Cortex goes back first
     if ($judge -and $judge.p.HasExited) {
@@ -202,7 +230,7 @@ while ($true) {
     }
     if ($Once -and $asked) { if ($running.Count -or $judge) { Start-Sleep -Seconds 1; continue }; if (-not $waiting.Count) { break } }
     $asked = $true
-    $r = Ask-Cortex 'next' @{ can = @($can); judges = @($have | Where-Object { $_ -ne 'deepseek' }); judge = (-not $judge); running = @(@($running.Keys) + @($waiting | ForEach-Object { $_.id }) | ForEach-Object { [long]$_ }); have = $have }
+    $r = Ask-Cortex 'next' @{ kit = $kit; signed_out = $out; can = @($can); judges = @($have | Where-Object { $_ -ne 'deepseek' }); judge = (-not $judge); running = @(@($running.Keys) + @($waiting | ForEach-Object { $_.id }) | ForEach-Object { [long]$_ }); have = $have }
     if (-not $r.ok) { Log "Cortex said no: $($r.error)" }
     if ($r.judge -and $r.judge.id -and -not $judge) {
       $text = [string]$r.judge.prompt; if ($text.Contains('{{PROJECT FILES}}')) { $text = $text.Replace('{{PROJECT FILES}}', (Project-Files ([string]$r.judge.project))) }

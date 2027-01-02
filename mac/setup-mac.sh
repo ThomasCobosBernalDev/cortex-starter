@@ -13,8 +13,19 @@ s = importlib.util.spec_from_file_location('j', sys.argv[1]); j = importlib.util
 p = j.program(sys.argv[2]); print(p or ''); sys.exit(0 if p else 1)
 P
 }
+addfolder(){ /usr/bin/python3 - "$DIR/projects.json" "$1" "$(printf '%s' "$1" | xargs 2>/dev/null)" <<'P'
+import json, os, re, sys
+path = next((os.path.realpath(x) for x in (sys.argv[2].strip().strip("'\""), sys.argv[2].replace('\\', '').strip(), sys.argv[3]) if x and os.path.isdir(x)), '')
+if path:
+    key = re.sub(r'[^a-z0-9]+', '-', os.path.basename(path).lower()).strip('-')[:40].strip('-') or 'my-project'
+    try: m = json.load(open(sys.argv[1]))
+    except (OSError, ValueError): m = {}
+    old = next((k for k in m if os.path.realpath(os.path.expanduser(k)) == path), path)
+    m[old] = m.get(old, key); json.dump(m, open(sys.argv[1], 'w'), indent=1); print('%s (key %s)' % (path, m[old]))
+P
+}
 [ "$(uname)" = Darwin ] || { echo 'This setup is for a Mac.'; exit 1; }
-if ! [[ "$URL" =~ ^https://[a-z0-9]{20}\.supabase\.co$ && "$KEY" =~ ^[A-Za-z0-9._-]{20,400}$ ]]; then
+if ! [[ "$URL" =~ ^https://[a-z0-9]{20}\.supabase\.co$ && "$KEY" =~ ^[A-Za-z0-9._-]{20,}$ ]]; then
   echo 'The line was not complete. Go back to your AI chat, copy the whole line and paste it again.'; exit 2
 fi
 printf '\033[32mCORTEX SETUP. This takes about 10 minutes. Keep this window open.\033[0m\n'
@@ -75,19 +86,13 @@ fi
 say '4 of 6. Saved links and videos'
 if ! /usr/bin/python3 "$DIR/cortex-links.py" --ready && yes 'Let Cortex read the links and videos you save, right away? It installs three free programs inside the Cortex folder (about 500 MB).'; then /usr/bin/python3 "$DIR/cortex-links.py" --setup; fi
 
-say '5 of 6. Your project folder'
-echo 'Drag the folder of the project you work on into this window and press Return. To skip, just press Return.'
-printf 'Folder: '; read -r F < /dev/tty
-PK=$(/usr/bin/python3 - "$DIR/projects.json" "$F" "$(printf '%s' "$F" | xargs 2>/dev/null)" <<'P'
-import json, os, re, sys
-path = next((os.path.realpath(x) for x in (sys.argv[2].strip().strip("'\""), sys.argv[2].replace('\\', '').strip(), sys.argv[3]) if x and os.path.isdir(x)), '')
-if path:
-    key = re.sub(r'[^a-z0-9]+', '-', os.path.basename(path).lower()).strip('-')[:40].strip('-') or 'my-project'
-    try: m = json.load(open(sys.argv[1]))
-    except (OSError, ValueError): m = {}
-    m[path] = m.get(path, key); json.dump(m, open(sys.argv[1], 'w'), indent=1); print('%s (key %s)' % (path, m[path]))
-P
-); [ -z "$F" ] || [ -n "$PK" ] || echo 'That folder was not found, so it was skipped. Your AI can add it later.'
+say '5 of 6. Your project folders'
+echo 'Drag the folder of a project you work on into this window and press Return. You can add more than one. Folders you added before stay.'
+PK=''
+while printf 'Folder (or just press Return to go on): ' && read -r F < /dev/tty && [ -n "${F// /}" ]; do
+  A=$(addfolder "$F")
+  if [ -n "$A" ]; then PK="$PK${PK:+; }$A"; echo "Added: $A"; else echo 'That folder was not found, so it was skipped. Try again, or your AI can add it later.'; fi
+done
 
 say '6 of 6. Pairing with your Cortex'
 /usr/bin/python3 "$DIR/cortex-jobs.py" --check | sed 's/^/These AIs are /'

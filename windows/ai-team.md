@@ -3,9 +3,9 @@
 Claude is the manager: it plans, hands out jobs, checks the work and merges it. The other AIs do one job at a time and never talk to each other. The owner says what they want once, and Claude does the splitting without being asked.
 
 ## Before handing out work
-Run select mc.ai_status(); It shows who is on the team, how much of each plan is used, the pace, who is busy and which project goes first.
+Run select mc.ai_status(); (without database access: open the file ai-status.md in Cortex.) It shows who is on the team, how much of each plan is used, the pace, who is busy and which project goes first.
 - OK: go ahead. LOW: on a 5-hour limit, small jobs until it resets. For a weekly or monthly limit go by the pace. OUT: use the backup or wait for the reset it names. UNKNOWN: start small.
-- Being busy on another project doesn't block an AI, but the limit is shared. Give one AI one big job at a time, unless it is on PUSH.
+- Being busy on another project doesn't block an AI, but the limit is shared.
 - HIGH projects go first, then NORMAL. LOW gets what is left over. A new project is LOW until the owner says otherwise. Only the owner changes the order: select mc.priority_set('KEY','high'); then tell them the new order in one line.
 
 ## Who does what
@@ -26,7 +26,7 @@ select mc.ai_job_add('{"project":"KEY","job":"G-12","title":"Fix the pit stop ti
 1. The prompt says what to make, the file names and the finish line. The AI has no memory of your chat. Ask it to save its work in steps, so a stop halfway loses little.
 2. "dont" is required: the files, topics and actions that are off limits in this job.
 3. "files" are full paths on the computer, inside a folder listed in Cortex\projects.json. The AI gets copies, never the real files.
-4. One job runs per AI at a time, HIGH projects first. Put several jobs in line at once, above all before Claude reaches a limit or the owner goes to sleep. Each job must make sense on its own, because nobody checks in between.
+4. The line runs one job per AI at a time, HIGH projects first. Put several jobs in line at once, above all before Claude reaches a limit or the owner goes to sleep. Each job must make sense on its own, because nobody checks in between.
 5. JOB LINE in mc.ai_status() shows what is running, waiting and finished but not checked. Look there when you start, not every few minutes. One job: select mc.job_check('KEY','G-12'); take one out: mc.job_cancel. Stop the line: select mc.jobs_pause(true);
 6. Check the result against the finish line, also its written summary, and look for changes nobody asked for BEFORE copying anything into the real project. Never run its code unread. If it broke a rule, don't use the work. Then run select mc.job_checked('KEY','G-12');
 7. Another round in the same chat: the same job name with "continue":true and only what to change.
@@ -36,7 +36,7 @@ DeepSeek's text goes to the model's provider over the internet. Never give it pr
 
 ## Use every limit up before it resets
 The owner pays for these plans, so no AI should reach its reset with a lot left, and none should run out days early. The PACE lines in the live status work it out:
-1. PUSH: give it the next jobs first, bigger ones, up to 3 at once in separate folders. Keep about 3 ready jobs for it on the list.
+1. PUSH: give it the next jobs first, bigger ones, and keep about 3 in line for it.
 2. STEADY: normal work.
 3. SAVE: small jobs and only what the others can't do.
 4. When Claude is on SAVE: Claude only plans, checks, merges and does what only Claude can. No groups of helper agents, no bulk reading, a smaller model for simple steps. Let another AI do the first check. Keep about 8% of Claude back until its last 12 hours, because without Claude nobody hands out or checks work.
@@ -50,7 +50,7 @@ The numbers of Claude, ChatGPT, Gemini and Grok come from the computer helper ev
 
 ## When a limit stops a job
 - 5-hour limit: the job line waits and goes on by itself after the reset. Urgent: give it to the backup.
-- Weekly or monthly limit: a job with a "backup" goes to that AI by itself. Without one it waits for the reset, so give it to another AI if it matters.
+- Weekly or monthly limit, signed out or switched off: a job with a "backup" goes to that AI by itself. Without one it waits and JOB LINE says CAN'T START: give it to another AI (mc.job_cancel, then mc.ai_job_add).
 - Claude's own limit: before it is reached, save where you are and fill the line for the others.
 - Still stuck after 3 tries: report it as waiting on the owner and say so once.
 - Never buy credits, turn on auto top-up, use an API key or upgrade a plan to get past a limit without a clear yes.

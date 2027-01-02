@@ -20,6 +20,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
+# The AIs never get a key from your environment: an API key could cost real money.
+foreach ($n in @([Environment]::GetEnvironmentVariables().Keys)) { if ($n -match '(KEY|TOKEN|SECRET|PASSWORD)') { [Environment]::SetEnvironmentVariable($n, $null) } }
 function Stop-Job([string]$m) {
   Write-Output "NOT STARTED: $m"
   if ($ResultFile) { [IO.File]::WriteAllText($ResultFile, (@{ state = 'failed'; note = "Not started: $m"; result = ''; session = $false } | ConvertTo-Json -Compress), $utf8) }
@@ -51,7 +53,7 @@ if (Test-Path -LiteralPath $busy) {
 foreach ($d in @($jobDir, (Join-Path $jobDir 'input'), (Join-Path $jobDir 'out'))) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
 
 # Copies only, and never files that look private.
-$private = '(^\.env|\.env$|password|passwd|secret|credential|token|\.pem$|\.key$|\.pfx$|\.kdbx$|id_rsa|id_ed25519|auth\.json|cookies|wallet)'
+$private = '(^\.env|\.env$|passcode|password|passwd|secret|credential|token|\.pem$|\.p12$|\.key$|\.pfx$|\.kdbx$|id_rsa|id_ed25519|auth\.json|cookies|wallet)'
 $list = @($Files -split '\|' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 if ($list.Count -gt 40) { Stop-Job 'At most 40 files for one job.' }
 foreach ($f in $list) {
@@ -119,6 +121,14 @@ Remove-Item -LiteralPath $log, $err, $answer -ErrorAction SilentlyContinue
 
 # Paths go in through the working folder, so nothing here needs quoting.
 if ($Ai -eq 'chatgpt') {
+  # Signed in with an API key, every job would cost money.
+  $st = ''; $sf = Join-Path $jobDir 'sign-in.txt'
+  try {
+    $sp = Start-Process -FilePath $cmd.Source -ArgumentList 'login status' -WorkingDirectory $jobDir -RedirectStandardOutput $sf -RedirectStandardError "$sf.err" -PassThru -NoNewWindow
+    $null = $sp.Handle; if ($sp.WaitForExit(15000)) { $st = [IO.File]::ReadAllText($sf) + [IO.File]::ReadAllText("$sf.err") } elseif ($env:OS -eq 'Windows_NT') { & cmd.exe /c "taskkill /T /F /PID $($sp.Id) >nul 2>&1" } else { $sp.Kill($true) }
+  } catch { }
+  Remove-Item -LiteralPath $sf, "$sf.err" -ErrorAction SilentlyContinue
+  if ($st -match 'api key') { Stop-Job 'ChatGPT is signed in with an API key here, and that costs money for each job. Run codex logout, then codex login, and choose Sign in with ChatGPT.' }
   # Codex keeps itself inside this folder with its own Windows sandbox. Your connected apps and MCP servers (like Supabase) are off for the job.
   $a = $(if ($Judge) { 'exec --sandbox read-only' } else { 'exec --sandbox workspace-write' }) + ' --skip-git-repo-check --disable apps --disable plugins'
   $ch = $env:CODEX_HOME; if (-not $ch) { $ch = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.codex' }

@@ -72,7 +72,7 @@ It may only update when you tap it, because of how Supabase's connector works. T
 
 ## 5. A daily check, and work that starts by itself
 ```
-Set up a scheduled task that runs every weekday at 8 AM: read select mc.brief();, tell me in five lines what is waiting on me, what is stuck and which AI has a lot left before its reset, and suggest the next three jobs. Keep it short, so it uses little of my plan. If you can't make scheduled tasks here, tell me where in your app I can, one click at a time. Don't start jobs, send or delete anything by yourself. Save the schedule in Cortex with mc.report and "state":"scheduled", so it shows under Automations.
+Set up a scheduled task that runs every weekday at 8 AM: read select mc.brief();, tell me in five lines what is waiting on me, what is stuck and which AI has a lot left before its reset, and suggest the next three jobs. Keep it short, so it uses little of my plan. If you can't make scheduled tasks here, tell me where in your app I can, one click at a time. Don't start jobs, send or delete anything by yourself. Save the schedule in Cortex, so it shows under Automations: select mc.report('{"project":"cortex","node":"daily-check","label":"Daily check","state":"scheduled","schedule":"Weekdays at 8 AM","next_run":"THE NEXT TIME, LIKE 2027-01-04T08:00:00-06:00"}'::jsonb); Each time it runs, report the same step again with the new next_run.
 ```
 
 ## 6. Find to-dos in your email
@@ -127,5 +127,5 @@ You are my main AI from now on. In my Supabase project named cortex run select m
 
 ## 14. Keep it up to date
 ```
-Check github.com/ThomasCobosBernalDev/cortex-starter for a newer version than my copy in Cortex\starter. Tell me in plain words what is new. If I say yes: back up my changed files, copy the new scripts, and put the new setup.sql on my clipboard for me to run in Supabase. Running it again keeps my data. My ai-team.md rules stay as they are unless I say otherwise.
+Update my Cortex. Read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/UPDATE.md and follow it. Do everything you can yourself, and give me one click at a time for the rest.
 ```

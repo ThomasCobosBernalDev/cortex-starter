@@ -263,7 +263,7 @@ ChatGPT Free and Go: OpenAI's pricing page lists Codex in the desktop app only, 
 - `AI_INSTRUCTIONS.md`: the text that makes every chat use your Cortex.
 - `index.html`: the dashboard, for Claude and as a web page.
 - `wp/`: the wallpapers. Their licenses are in [`wp/CREDITS.md`](wp/CREDITS.md).
-- `updates/` and `UPDATE.md`: how a Cortex that is already set up gets the newest version.
+- `UPDATE.md` and `VERSION`: how a Cortex that is already set up gets the newest version.
 - `setup.sql`: the database setup. Safe to run again; it never deletes data.
 - `supabase/functions/`: the AI plugins and phone capture add-ons.
 - `widget/`: the iPhone widget for the Claude app.

@@ -69,7 +69,8 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
 
   Say '3 of 6. Signing in. Your browser opens, and you sign in there as usual'
   $x = Find 'codex'
-  if ($x -and -not (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.codex\auth.json')) -and (Yes 'Sign in to ChatGPT now? Choose "Sign in with ChatGPT", never an API key.')) { & $x login | Out-Host }
+  if ($x) { $ErrorActionPreference = 'Continue'; $t = (& $x login status 2>&1 | Out-String); $in = ($LASTEXITCODE -eq 0 -and $t -notmatch 'not logged in|api key'); $ErrorActionPreference = 'Stop' }
+  if ($x -and -not $in -and (Yes 'Sign in to ChatGPT now? Choose "Sign in with ChatGPT", never an API key.')) { & $x login | Out-Host }
   $x = Find 'claude'
   if ($x) { $ErrorActionPreference = 'Continue'; & $x auth status 2>&1 | Out-Null; $in = ($LASTEXITCODE -eq 0); $ErrorActionPreference = 'Stop'
     if (-not $in -and (Yes 'Sign in to Claude now?')) { & $x auth login | Out-Host } }
@@ -78,7 +79,8 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
     if (-not $in -and (Yes 'Sign in to Gemini (your Google account) now?')) { & $x login | Out-Host } }
 
   $x = Find 'grok'
-  if ($x -and -not (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.grok\auth.json')) -and (Yes 'Sign in to Grok now? Use your normal account. Never pay or enter a card here.')) { & $x login | Out-Host }
+  if ($x) { $ErrorActionPreference = 'Continue'; $t = (& $x whoami 2>&1 | Out-String); $in = ($LASTEXITCODE -eq 0 -and $t -notmatch 'not (logged|signed) in'); $ErrorActionPreference = 'Stop' }
+  if ($x -and -not $in -and (Yes 'Sign in to Grok now? Use your normal account. Never pay or enter a card here.')) { & $x login | Out-Host }
 
   # The first screen of Antigravity has data sharing already ticked, and background jobs never show it. Asked once.
   $empty = Join-Path $dir 'empty'; $seen = Join-Path $dir 'privacy-asked.txt'; $asked = @(); if (Test-Path -LiteralPath $seen) { $asked = @(Get-Content -LiteralPath $seen) }
@@ -121,15 +123,20 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   }
   $ErrorActionPreference = 'Stop'
 
-  Say '5 of 6. Your project folder'
-  Write-Host 'Drag the folder of the project you work on into this window and press Enter. To skip, just press Enter.'
-  $folder = (Read-Host 'Folder').Trim().Trim('"', "'").TrimEnd('\'); $pk = ''
-  if ($folder -and (Test-Path -LiteralPath $folder -PathType Container)) {
-    $pk = ((Split-Path $folder -Leaf).ToLower() -replace '[^a-z0-9]+', '-').Trim('-'); if (-not $pk) { $pk = 'my-project' }; if ($pk.Length -gt 40) { $pk = $pk.Substring(0, 40).Trim('-') }
-    $mf = Join-Path $dir 'projects.json'; $map = [ordered]@{}
-    if (Test-Path -LiteralPath $mf) { (Get-Content -LiteralPath $mf -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $map[$_.Name] = $_.Value } }
-    $map[$folder] = $pk; [IO.File]::WriteAllText($mf, ($map | ConvertTo-Json), (New-Object System.Text.UTF8Encoding($false)))
-  } elseif ($folder) { Write-Host 'That folder was not found, so it was skipped. Your AI can add it later.'; $folder = '' }
+  Say '5 of 6. Your project folders'
+  Write-Host 'Drag the folder of a project you work on into this window and press Enter. You can add more than one. Folders you added before stay.'
+  $mf = Join-Path $dir 'projects.json'; $map = [ordered]@{}; $added = @()
+  if (Test-Path -LiteralPath $mf) { (Get-Content -LiteralPath $mf -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $map[$_.Name] = $_.Value } }
+  while ($true) {
+    $folder = (Read-Host 'Folder (or just press Enter to go on)').Trim().Trim('"', "'").TrimEnd('\'); if (-not $folder) { break }
+    if (-not (Test-Path -LiteralPath $folder -PathType Container)) { Write-Host 'That folder was not found, so it was skipped. Try again, or your AI can add it later.'; continue }
+    $pk = ''; foreach ($k in $map.Keys) { if ($k.Replace('/', '\').TrimEnd('\') -eq $folder.Replace('/', '\')) { $pk = [string]$map[$k] } }  # a folder that is already there keeps its key
+    if (-not $pk) {
+      $pk = ((Split-Path $folder -Leaf).ToLower() -replace '[^a-z0-9]+', '-').Trim('-'); if (-not $pk) { $pk = 'my-project' }; if ($pk.Length -gt 40) { $pk = $pk.Substring(0, 40).Trim('-') }
+      $map[$folder] = $pk; [IO.File]::WriteAllText($mf, ($map | ConvertTo-Json), (New-Object System.Text.UTF8Encoding($false)))
+    }
+    $added += "$folder (key $pk)"; Write-Host "Added: $folder (key $pk)"
+  }
 
   Say '6 of 6. Pairing with your Cortex'
   # Each computer has its own id, so two computers don't overwrite each other. One that was set up before this keeps 'pc'.
@@ -141,7 +148,7 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   @{ url = $Url; key = $Key; token = $token; id = $id } | ConvertTo-Json | Set-Content -LiteralPath $cfg -Encoding ASCII
   $sha = [Security.Cryptography.SHA256]::Create(); $code = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($token))) -replace '-', '').ToLower()
   $have = @(); foreach ($p in @(@('codex', 'ChatGPT'), @('opencode', 'DeepSeek'), @('grok', 'Grok'), @('claude', 'Claude'), @('agy', 'Gemini'))) { if (Find $p[0]) { $have += $p[1] } }
-  $msg = "Cortex pairing code: $code`r`nComputer: $env:COMPUTERNAME`r`nInstalled: $($have -join ', ')"; if ($folder) { $msg += "`r`nProject folder: $folder (key $pk)" }
+  $msg = "Cortex pairing code: $code`r`nComputer: $env:COMPUTERNAME`r`nInstalled: $($have -join ', ')"; if ($added.Count) { $msg += "`r`nProject folder: $($added -join '; ')" }
   if ($kept.Count) { $msg += "`r`nChanged scripts kept in: $(Join-Path $dir 'my-changes')" }
   Set-Clipboard -Value $msg
   Write-Host 'Go back to your AI chat, press Ctrl + V, and send it. It is already copied.' -ForegroundColor Yellow
