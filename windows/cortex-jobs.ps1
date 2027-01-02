@@ -8,7 +8,7 @@
 # Teach the AIs here to step in when your main AI is out of usage:  ... -File cortex-jobs.ps1 -Rules Claude
 # Works with the PowerShell that comes with Windows (5.1). Keep this file plain ASCII.
 param([switch]$Install, [switch]$Uninstall, [switch]$Once, [string]$Rules)
-$kit = '2027-01-02-7'  # version of this script
+$kit = '2027-01-02-8'  # version of this script
 $ErrorActionPreference = 'Stop'
 # The AIs never get a key from your environment: an API key could cost real money.
 foreach ($n in @([Environment]::GetEnvironmentVariables().Keys)) { if ($n -match '(KEY|TOKEN|SECRET|PASSWORD)') { [Environment]::SetEnvironmentVariable($n, $null) } }
@@ -219,6 +219,83 @@ function Say($x, [int]$deep) {
   if ($x -is [psobject]) { foreach ($k in 'text', 'command', 'result', 'item', 'part', 'message', 'content', 'state', 'input', 'title', 'tool', 'name') { $v = $x.PSObject.Properties[$k]; if ($v -and $v.Value) { $t = Say $v.Value ($deep + 1); if ($t -and $t.Trim()) { return $t } } } }
   return ''
 }
+$secret = '(?i)(bearer\s+\S+|(token|key|password|passwd|secret)["'']?\s*[=:]\s*\S+|[\w.+-]+@[\w-]+\.[\w.]+|(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,})'
+# The live windows on the Jobs page: each AI's newest lines, only while someone has them open.
+$watch = $false; $live = @{}
+$doing = @{ exec = 'Running a command'; shell = 'Running a command'; bash = 'Running a command'; image_generation = 'Drawing a picture'; wait = 'Waiting for a command'; todowrite = 'Updating its plan' }
+$verb = @{ read = 'Reading'; edit = 'Editing'; multiedit = 'Editing'; write = 'Writing'; grep = 'Searching for'; glob = 'Looking for files'; websearch = 'Searching the web for'; webfetch = 'Opening' }
+# A command in words a person understands.
+function Live-Cmd([string]$c) {
+  $c = ($c -replace '^\s*(cd|Set-Location)\s+("[^"]*"|''[^'']*''|\S+)\s*(&&|;|\n)\s*', '').Trim(); $one = ($c -split "`n")[0].Trim(); $w = @($one -split '\s+')
+  $prog = (($w[0].Trim('"', "'") -split '[\\/]')[-1]).ToLower() -replace '\.exe$', ''
+  $f = @($w | Select-Object -Skip 1 | Where-Object { $_ -match '\.\w{1,5}["'';]*$' -and $_ -notlike '-*' } | ForEach-Object { ($_.Trim('"', "'", ';') -split '[\\/]')[-1] })[0]
+  if ($one.Contains('<<') -or $one.Contains("@'") -or ($prog -match '^(python3?|py|node)$' -and "$one " -match ' -[ce] ')) { return 'Running a small script it wrote' }
+  if ($prog -match '^(python3?|py|node|bash|sh|powershell|pwsh)$' -and $f) { return "Running $f" }
+  if ($prog -in 'cat', 'type', 'sed', 'head', 'tail', 'get-content', 'gc') { return "Reading $(if ($f) { $f } else { 'a file' })" }
+  if ($prog -in 'ls', 'dir', 'find', 'get-childitem', 'gci', 'get-item', 'test-path', 'rg', 'grep', 'select-string', 'wc') { return 'Looking through its files' }
+  if ($prog -in 'cp', 'mv', 'mkdir', 'rm', 'copy-item', 'move-item', 'new-item', 'remove-item') { return 'Sorting its files' }
+  if ($prog -in 'printf', 'echo', 'for', 'if', 'while', 'set', 'write-output', '' -or $prog.StartsWith('$')) { return 'Running a command' }
+  return "Running: $one"
+}
+function Live-Tool($name, $given) {
+  foreach ($k in 'command', 'cmd') { if ($given.$k -is [string] -and $given.$k) { return , @('do', (Live-Cmd $given.$k)) } }
+  $what = ''
+  foreach ($k in 'query', 'pattern', 'url') { if (-not $what -and $given.$k -is [string]) { $what = $given.$k } }
+  foreach ($k in 'filePath', 'file_path', 'path', 'target_file') { if (-not $what -and $given.$k -is [string]) { $what = ($given.$k.TrimEnd('/', '\') -split '[\\/]')[-1] } }
+  $low = ([string]$name).ToLower(); if ($low -ne 'image_generation') { $low = $low.Replace('_', '') }
+  if ($what) { if ($verb[$low]) { return , @('do', "$($verb[$low]) $what") }; return , @('do', "Using ${name}: $what") }
+  if ($doing[$low]) { return , @('do', $doing[$low]) }
+  return , @('do', "Using $name")
+}
+# What one event of an AI's output shows: a list of ('say' or 'do', text).
+function Live-Event($e) {
+  $i = $e.item; $p = $e.part; $kind = [string]$i.type; $t = [string]$e.type; $o = New-Object Collections.ArrayList
+  if ($kind -in 'agent_message', 'reasoning') { if ($t -eq 'item.completed') { [void]$o.Add(@('say', $i.text)) } }
+  elseif ($kind -eq 'command_execution') { [void]$o.Add(@('do', (Live-Cmd (([string]$i.command) -replace '^("[^"]*"|\S*)[\\/]?(powershell|pwsh|cmd|zsh|bash|sh)(\.exe)?"?\s+(-NoProfile\s+)?(-Command|-l?c|/c)\s+', '').Trim('"', "'")))) }
+  elseif ($kind -eq 'file_change') { [void]$o.Add(@('do', ('Editing ' + ((@($i.changes) | Select-Object -First 4 | ForEach-Object { ([string]$_.path -split '[\\/]')[-1] }) -join ', ')))) }
+  elseif ($kind -eq 'web_search') { [void]$o.Add(@('do', $(if ($i.query) { "Searching the web for $($i.query)" } else { 'Searching the web' }))) }
+  elseif ($kind -in 'tool_call', 'mcp_tool_call') { if ($t -eq 'item.started') { [void]$o.Add((Live-Tool $i.tool $(if ($i.input) { $i.input } else { $i.arguments }))) } }
+  elseif ($t -eq 'text') { [void]$o.Add(@('say', $(if ($p.text) { $p.text } else { $e.text }))) }
+  elseif ($t -eq 'tool_use' -and $p.tool) { [void]$o.Add((Live-Tool $p.tool $p.state.input)) }
+  elseif ($t -eq 'assistant' -and $e.message.content -is [array]) { foreach ($c in $e.message.content) { if ($c.type -eq 'text') { [void]$o.Add(@('say', $c.text)) } elseif ($c.type -eq 'tool_use') { [void]$o.Add((Live-Tool $c.name $c.input)) } } }
+  elseif ($e.result -is [string]) { [void]$o.Add(@('say', $e.result)) } elseif ($e.response -is [string]) { [void]$o.Add(@('say', $e.response)) }
+  return , $o
+}
+# Each call only reads what was added since the last one.
+function Live-Lines([string]$path) {
+  $fs = [IO.File]::Open($path, 'Open', 'Read', 'ReadWrite, Delete')
+  try {
+    $s = $live[$path]
+    if (-not $s -or $fs.Length -lt $s.at) { if ($live.Count -gt 20) { $live.Clear() }; $s = @{ at = [math]::Max([long]0, $fs.Length - 2097152); rest = [byte[]]@(); cut = $fs.Length -gt 2097152; lines = (New-Object Collections.ArrayList) }; $live[$path] = $s }
+    $null = $fs.Seek($s.at, 'Begin'); $buf = New-Object byte[] ([int][math]::Min([long]8388608, $fs.Length - $s.at)); $n = 0
+    while ($n -lt $buf.Length) { $r = $fs.Read($buf, $n, $buf.Length - $n); if (-not $r) { break }; $n += $r }
+  } finally { $fs.Close() }
+  $s.at += $n; $m = New-Object IO.MemoryStream; $m.Write($s.rest, 0, $s.rest.Length); $m.Write($buf, 0, $n); $all = $m.ToArray()
+  $end = [Array]::LastIndexOf($all, [byte]10)
+  if ($end -lt 0) { if ($all.Length -gt 16777216) { $s.rest = [byte[]]@(); $s.cut = $true } else { $s.rest = $all } }
+  else {
+    $left = New-Object byte[] ($all.Length - $end - 1); [Array]::Copy($all, $end + 1, $left, 0, $left.Length); $s.rest = $left
+    $rows = @([Text.Encoding]::UTF8.GetString($all, 0, $end) -split "`n")
+    if ($s.cut) { $rows = @($rows | Select-Object -Skip 1); $s.cut = $false }  # the first row may be half a line
+    foreach ($row in $rows) {
+      if (-not $row.Trim().StartsWith('{')) { continue }
+      try { $found = Live-Event ($row | ConvertFrom-Json) } catch { continue }
+      foreach ($x in $found) {
+        $k = $x[0]; $t = $x[1]; if ($t -isnot [string]) { continue }
+        $t = ($t -replace '[\x00-\x09\x0b-\x1f\x7f-\x9f]+', ' ').Trim(); if ($k -eq 'do') { $t = ($t -split "`n")[0] } else { $t = $t -replace "\n{2,}", "`n" }
+        if ($t.Length -gt 4000) { $t = $t.Substring(0, 4000); $c = $t.LastIndexOf(' '); if ($c -gt 0) { $t = $t.Substring(0, $c) } else { $t = '[hidden]' } }  # never half a secret
+        $t = $t -replace $secret, '[hidden]'; $most = $(if ($k -eq 'do') { 200 } else { 900 }); if ($t.Length -gt $most) { $t = $t.Substring(0, $most - 3).TrimEnd() + '...' }
+        if (-not $t.Trim()) { continue }
+        if ($s.lines.Count) { $z = $s.lines[$s.lines.Count - 1]; if ($z[0] -ceq $k -and $z[1] -ceq $t) { continue } }
+        [void]$s.lines.Add(@($k, $t))
+      }
+    }
+  }
+  while ($s.lines.Count -gt 40) { $s.lines.RemoveAt(0) }
+  $o = New-Object Collections.ArrayList; $n = 0
+  for ($i = $s.lines.Count - 1; $i -ge 0; $i--) { $n += $s.lines[$i][1].Length; if ($n -gt 9000) { break }; $o.Insert(0, $s.lines[$i]) }
+  return , $o
+}
 # When each running job last wrote something, and what. An AI that only answers at the end is left out.
 function Seen-Now {
   $got = @{}
@@ -229,9 +306,10 @@ function Seen-Now {
       $line = ''; $tail = @(Get-Content -LiteralPath $f.FullName -Tail 12 -Encoding UTF8 -ErrorAction Stop)
       for ($i = $tail.Count - 1; $i -ge 0 -and -not $line; $i--) { try { $line = [string](Say ($tail[$i] | ConvertFrom-Json) 0) } catch { } }
       $line = ($line -replace '\s+', ' ').Trim(); if ($line.Length -gt 1000) { $line = $line.Substring(0, 1000) }
-      $line = $line -replace '(?i)(bearer\s+\S+|(token|key|password|passwd|secret)["'']?\s*[=:]\s*\S+|[\w.+-]+@[\w-]+\.[\w.]+|(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,})', '[hidden]'
+      $line = $line -replace $secret, '[hidden]'
       if ($line.Length -gt 160) { $line = $line.Substring(0, 160) }
       $got[[string]$id] = @{ at = $f.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ssZ'); line = $line }
+      if ($watch) { $got[[string]$id].live = Live-Lines $f.FullName }
     } catch { }
   }
   return $got
@@ -300,6 +378,7 @@ while ($true) {
     if ($Once -and $asked) { if ($running.Count -or $judge) { Start-Sleep -Seconds 1; continue }; if (-not $waiting.Count) { break } }
     $asked = $true
     $r = Ask-Cortex 'next' @{ kit = $kit; seen = (Seen-Now); signed_out = $out; can = @($can); judges = @($have | Where-Object { $_ -ne 'deepseek' }); judge = (-not $judge); running = @(@($running.Keys) + @($waiting | ForEach-Object { $_.id }) | ForEach-Object { [long]$_ }); have = $have }
+    $watch = [bool]$r.watch
     if (-not $r.ok) { Log "Cortex said no: $($r.error)" }
     if ($r.judge -and $r.judge.id -and -not $judge) {
       $text = [string]$r.judge.prompt; if ($text.Contains('{{PROJECT FILES}}')) { $text = $text.Replace('{{PROJECT FILES}}', (Project-Files ([string]$r.judge.project))) }
@@ -329,8 +408,8 @@ while ($true) {
     }
     Send-Fixes $fixSeen
     if ($takenAt -lt (Get-Date).AddMinutes(-10)) { Get-Takeover; $takenAt = Get-Date }
-  } catch { Log "problem: $($_.Exception.Message)" }
+  } catch { $watch = $false; Log "problem: $($_.Exception.Message)" }
   if ($Once -and $running.Count -eq 0 -and $waiting.Count -eq 0 -and -not $judge) { break }
-  if ($Once) { Start-Sleep -Seconds 1 } else { Start-Sleep -Seconds 45 }
+  if ($Once) { Start-Sleep -Seconds 1 } else { Start-Sleep -Seconds $(if ($watch) { 6 } else { 45 }) }
 }
 $mutex.ReleaseMutex()

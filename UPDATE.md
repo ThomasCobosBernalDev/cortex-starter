@@ -67,6 +67,10 @@ No. Your projects read the rules and the latest state from your Cortex at the st
 
 ## What changed
 
+### 2027-01-02-8
+- **Watch your AIs work:** Jobs has a Live tab with one window per AI, showing what it writes and does. It only runs while you look at it and uses no AI. Gemini only speaks at the end, so its window fills when it is done. It needs the computer line once more.
+- **Fairer second checks.** A checking AI that could not open the files or see the pictures sometimes called them missing. Now it says it could not see them, and the job is not sent back.
+
 ### 2027-01-02-7
 - **A second AI checks every finished job.** A different AI reads the work and tries to prove it wrong. If it finds a real problem, your main AI sends the job back by itself. It needs two AIs on the team and uses a little of their limits (30 small checks a day at most). Switch it off with `select mc.checks_on(false);`
 - **Jobs has a board:** In line, Working, Checking, Needs you, Done. Tap a job for its story: who did what, how long it took, and when it was sent back.

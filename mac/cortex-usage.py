@@ -6,7 +6,7 @@ Started by cortex-helper.sh every 15 minutes. Sends no prompt to any AI, so read
   cortex-usage.py --why      also says in plain words what could not be read"""
 import datetime, glob, json, os, queue, re, signal, subprocess, sys, tempfile, threading, time
 
-KIT = '2027-01-02-7'  # version of this script
+KIT = '2027-01-02-8'  # version of this script
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
 import importlib.util

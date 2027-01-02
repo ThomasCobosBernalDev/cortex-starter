@@ -11,7 +11,7 @@ An AI that should get no jobs on this Mac: put its name on a line in Cortex/ai-o
 import base64, glob, json, os, re, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 import urllib.error, urllib.request
 
-KIT = '2027-01-02-7'  # version of this script
+KIT = '2027-01-02-8'  # version of this script
 HOME = os.path.expanduser('~')
 DIR = os.path.join(HOME, 'Cortex')
 ROOT = os.path.join(DIR, 'AI Jobs')
@@ -662,6 +662,123 @@ def say(x, deep=0):
     return ''
 
 
+def live_hide(t):
+    return SECRET.sub('[hidden]', t)
+
+
+watch = {'on': False}  # someone has the live windows open
+LIVE = {}
+DOING = {'exec': 'Running a command', 'shell': 'Running a command', 'bash': 'Running a command', 'image_generation': 'Drawing a picture', 'wait': 'Waiting for a command', 'todowrite': 'Updating its plan'}
+VERB = {'read': 'Reading', 'edit': 'Editing', 'multiedit': 'Editing', 'write': 'Writing', 'grep': 'Searching for', 'glob': 'Looking for files', 'websearch': 'Searching the web for', 'webfetch': 'Opening'}
+
+
+def live_cmd(c):
+    """A command in words a person understands."""
+    c = re.sub(r'^\s*cd\s+("[^"]*"|\'[^\']*\'|\S+)\s*(&&|;|\n)\s*', '', c).strip()
+    one = c.split('\n')[0]
+    w = one.split()
+    prog = os.path.basename(w[0].strip('"\'')).lower() if w else ''
+    f = next((os.path.basename(x.strip('"\';')) for x in w[1:] if re.search(r'\.\w{1,5}["\';]*$', x) and not x.startswith('-')), '')
+    if '<<' in one or re.match(r'(python3?|node|ruby|perl)$', prog) and ' -c ' in one + ' ':
+        return 'Running a small script it wrote'
+    if re.match(r'(python3?|node|bash|sh|zsh)$', prog) and f:
+        return 'Running ' + f
+    if prog in ('cat', 'sed', 'head', 'tail', 'less', 'jq'):
+        return 'Reading ' + (f or 'a file')
+    if prog in ('ls', 'find', 'stat', 'file', 'du', 'tree', 'wc', 'pwd', 'rg', 'grep'):
+        return 'Looking through its files'
+    if prog in ('cp', 'mv', 'mkdir', 'rm', 'touch', 'chmod'):
+        return 'Sorting its files'
+    return DOING['exec'] if prog in ('printf', 'echo', 'for', 'if', 'while', 'set', '') else 'Running: ' + one
+
+
+def live_tool(name, given):
+    """One tool an AI uses, in plain words."""
+    name, given = str(name), given if isinstance(given, dict) else {}
+    cmd = next((given[k] for k in ('command', 'cmd') if isinstance(given.get(k), str)), '')
+    if cmd:
+        return ['do', live_cmd(cmd)]
+    f = next((given[k] for k in ('filePath', 'file_path', 'path', 'target_file') if isinstance(given.get(k), str)), '')
+    what = next((given[k] for k in ('query', 'pattern', 'url') if isinstance(given.get(k), str)), '') or os.path.basename(f.rstrip('/'))
+    low = name.lower().replace('_', '') if name != 'image_generation' else name
+    if what:
+        return ['do', '%s %s' % (VERB.get(low) or 'Using %s:' % name, what)]
+    return ['do', DOING.get(low) or 'Using %s' % name]
+
+
+def live_event(e):
+    """What one event of an AI's output shows in its live window: [['say' or 'do', text], ...]."""
+    i, part, m = (e.get(k) if isinstance(e.get(k), dict) else {} for k in ('item', 'part', 'message'))
+    kind, out = i.get('type'), []
+    if kind in ('agent_message', 'reasoning'):
+        out = [['say', i.get('text')]] if e.get('type') == 'item.completed' else []
+    elif kind == 'command_execution':
+        out = [['do', live_cmd(re.sub(r'^\S*/(?:zsh|bash|sh) -l?c ', '', i.get('command') or '').strip('"\''))]]
+    elif kind == 'file_change':
+        out = [['do', 'Editing ' + ', '.join(os.path.basename(str(c.get('path'))) for c in (i.get('changes') or [])[:4] if isinstance(c, dict))]]
+    elif kind == 'web_search':
+        out = [['do', 'Searching the web for ' + i['query'] if i.get('query') else 'Searching the web']]
+    elif kind in ('tool_call', 'mcp_tool_call'):
+        out = [live_tool(i.get('tool') or 'a tool', i.get('input') or i.get('arguments'))] if e.get('type') == 'item.started' else []
+    elif e.get('type') == 'text':
+        out = [['say', part.get('text') or e.get('text')]]
+    elif e.get('type') == 'tool_use' and part.get('tool'):
+        out = [live_tool(part['tool'], (part.get('state') or {}).get('input'))]
+    elif e.get('type') == 'assistant' and isinstance(m.get('content'), list):
+        for c in m['content']:
+            if isinstance(c, dict) and c.get('type') == 'text':
+                out.append(['say', c.get('text')])
+            elif isinstance(c, dict) and c.get('type') == 'tool_use':
+                out.append(live_tool(c.get('name') or 'a tool', c.get('input')))
+    else:
+        out = [['say', e[k]] for k in ('result', 'response') if isinstance(e.get(k), str)][:1]
+    return [x for x in out if isinstance(x[1], str) and x[1].strip()]
+
+
+def live_lines(path):
+    """The newest lines for a live window. Each call only reads what was added since the last one."""
+    size = os.path.getsize(path)
+    s = LIVE.get(path)
+    if not s or size < s['at']:
+        if len(LIVE) > 20:
+            LIVE.clear()
+        s = LIVE[path] = {'at': max(0, size - 4194304), 'rest': b'', 'cut': size > 4194304, 'lines': []}
+    with open(path, 'rb') as f:
+        f.seek(s['at'])
+        new = f.read(16777216)
+    s['at'] += len(new)
+    rows = (s['rest'] + new).split(b'\n')
+    s['rest'] = rows.pop()
+    if len(s['rest']) > 16777216:
+        s['rest'], s['cut'] = b'', True
+    if s['cut'] and rows:  # the first row may be half a line
+        rows, s['cut'] = rows[1:], False
+    for raw in rows:
+        try:
+            e = json.loads(raw.decode('utf8', 'replace'))
+            found = live_event(e) if isinstance(e, dict) else []
+        except (ValueError, TypeError, AttributeError, KeyError):
+            continue
+        for k, t in found:
+            t = re.sub(r'[\x00-\x09\x0b-\x1f\x7f-\x9f]+', ' ', t).strip()
+            t = t.split('\n')[0] if k == 'do' else re.sub(r'\n{2,}', '\n', t)
+            if len(t) > 4000:
+                t = t[:4000].rsplit(' ', 1)[0] if ' ' in t[:4000] else '[hidden]'  # never half a secret
+            t, most = live_hide(t.replace(HOME + '/', '~/')), 200 if k == 'do' else 900
+            t = t if len(t) <= most else t[:most - 3].rstrip() + '...'
+            t = t.encode('utf8', 'ignore').decode('utf8')  # half an emoji would be refused
+            if t and (not s['lines'] or s['lines'][-1] != [k, t]):
+                s['lines'].append([k, t])
+    s['lines'] = s['lines'][-40:]
+    out, n = [], 0
+    for x in reversed(s['lines']):
+        n += len(x[1])
+        if n > 9000:
+            break
+        out.insert(0, x)
+    return out
+
+
 def seen_now(ids):
     """When each running job last wrote something, and what. An AI that only answers at the end is left out."""
     got = {}
@@ -675,7 +792,9 @@ def seen_now(ids):
                 f.seek(max(0, s.st_size - 200000))
                 tail = f.read().decode('utf8', 'replace')
             line = next((t for t in (say(e) for e in reversed(rows(tail))) if t.strip()), '')
-            got[str(i)] = {'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(s.st_mtime)), 'line': SECRET.sub('[hidden]', ' '.join(line.split())[:1000])[:160]}
+            got[str(i)] = {'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(s.st_mtime)), 'line': SECRET.sub('[hidden]', ' '.join(line.split())[:1000])[:160].encode('utf8', 'ignore').decode('utf8')}
+            if watch['on']:
+                got[str(i)]['live'] = live_lines(fo)
         except Exception:
             pass
     return got
@@ -765,7 +884,7 @@ def main():
             if once and asked and not ids and not judging['on']:
                 return
             got = call('next', {'kit': KIT, 'seen': seen_now(ids), 'running': ids, 'have': on, 'signed_out': [a for a in signed if signed[a] is False and a not in off], 'can': can, 'judges': [a for a in on if a != 'deepseek'], 'judge': not judging['on'] and not (once and asked)}) if not (once and asked) else {'ok': True}
-            asked = True
+            asked, watch['on'] = True, bool(got.get('watch'))
             if not got.get('ok'):
                 log('Cortex said no: %s' % got.get('error'))
             for j in got.get('jobs') or []:
@@ -781,8 +900,9 @@ def main():
                 get_takeover()
                 taken = time.time()
         except Exception as x:
+            watch['on'] = False
             log('problem: %s' % x)
-        time.sleep(1 if once else EVERY)
+        time.sleep(1 if once else 6 if watch['on'] else EVERY)
 
 
 if __name__ == '__main__':
