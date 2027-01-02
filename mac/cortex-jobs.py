@@ -171,12 +171,15 @@ def command(ai, folder, prompt_file, last, sid, mins, tools):
     if ai == 'chatgpt':
         safe = ['--skip-git-repo-check', '--ignore-user-config', '-c', 'default_permissions="jobs"', '-c', codex_lock(), '-c', 'approval_policy="never"', '--json', '-o', last]
         if tools == 'chat':
-            safe = safe[:-3] + ['-c', 'model_reasoning_effort="low"'] + safe[-3:]
+            safe = safe[:-3] + ['-c', 'model_reasoning_effort="low"', '-c', 'web_search="live"'] + safe[-3:]
         return [exe, 'exec'] + (['resume'] + safe + [sid, '-'] if sid else safe + ['-']), prompt_file
     if ai == 'claude':
         flags = ['-p', '--output-format', 'json', '--restricted', '--strict-mcp-config']
-        if not tools or tools == 'chat':  # no connectors, no hooks, nothing saved. For a picture in the chat it may read, and only its own folder
-            return [exe] + flags + ['--model', 'sonnet', '--tools', 'Read' if tools and os.listdir(os.path.join(folder, 'input')) else '', '--safe-mode', '--disable-slash-commands', '--no-chrome', '--permission-mode', 'dontAsk', '--no-session-persistence'], prompt_file
+        if not tools or tools == 'chat':  # no connectors, no hooks, nothing saved. In the chat it may search the web, and look at the pictures in its own folder
+            if tools:
+                flags[flags.index('json')] = 'stream-json'
+                flags += ['--verbose', '--include-partial-messages', '--allowedTools', 'WebSearch']
+            return [exe] + flags + ['--model', 'sonnet', '--tools', ('WebSearch,Read' if os.listdir(os.path.join(folder, 'input')) else 'WebSearch') if tools else '', '--safe-mode', '--disable-slash-commands', '--no-chrome', '--permission-mode', 'dontAsk', '--no-session-persistence'], prompt_file
         return [exe] + flags + ['--setting-sources', '', '--tools', 'Read,Write,Edit,Glob,Grep', '--allowedTools', 'Write,Edit', '--permission-mode', 'acceptEdits'] + (['--resume', sid] if sid else []), prompt_file
     if ai == 'deepseek':
         state = os.path.join(DEEP_STATE, re.sub(r'[^A-Za-z0-9-]', '_', os.path.relpath(folder, ROOT)))
@@ -187,7 +190,7 @@ def command(ai, folder, prompt_file, last, sid, mins, tools):
                 '--output-format', 'streaming-messages-json'] + (['-r', sid] if sid else []), None
     with open(prompt_file, encoding='utf8') as f:
         text = f.read()
-    return [exe, '-p', text, '--mode', 'accept-edits', '--sandbox', '--settings', agy_settings(folder), '--output-format', 'json', '--print-timeout', '%dm' % mins] + (['--conversation', sid] if sid else []), None
+    return [exe, '-p', text, '--mode', 'accept-edits', '--sandbox', '--settings', agy_settings(folder), '--output-format', 'stream-json' if tools == 'chat' else 'json', '--print-timeout', '%dm' % mins] + (['--conversation', sid] if sid else []), None
 
 
 def rows(out):
@@ -243,7 +246,11 @@ def read_answer(ai, out, last):
         count((u.get('input_tokens') or 0) + (u.get('cache_read_input_tokens') or 0), u.get('output_tokens'), u.get('cache_read_input_tokens'))
     else:
         try:
-            e = json.loads(out[out.index('{'):])
+            r = rows(out)
+            e = next((x for x in reversed(r) if x.get('type') == 'result'), None) if ai == 'claude' else next((x['result'] for x in reversed(r) if x.get('event') == 'result' and isinstance(x.get('result'), dict)), None)
+            if e is None and len(r) > 1 and ('type' in r[0] or 'event' in r[0]):
+                return '', None, False, t  # it stopped before its answer
+            e = e or json.loads(out[out.index('{'):])
         except ValueError:
             return out.strip(), None, False, t
         ans = next((e[k] for k in ('response', 'result', 'text') if isinstance(e.get(k), str) and e[k].strip()), None)
@@ -553,6 +560,75 @@ def work(j):
 chatting = {}
 
 
+def chat_lines(path):
+    """What the window of one AI in the group chat shows: its thoughts, its searches and its answer so far, word by word where the AI allows it."""
+    with open(path, errors='replace') as f:
+        found, words, last = [], False, None
+        for e in rows(f.read().replace('\0', '')):
+            step = e.get('step_update')
+            if isinstance(step, dict):  # Gemini: small steps, and only the new piece of its answer
+                info = step.get('tool_info') if isinstance(step.get('tool_info'), dict) else {}
+                if step.get('tool_name') and step.get('state') == 'ACTIVE':
+                    found.append(live_tool(step['tool_name'], info.get('parameters')))
+                    last = None
+                elif isinstance(step.get('text_delta'), str):
+                    if last == 'step%s' % step.get('step_index'):
+                        found[-1][1] += step['text_delta']
+                    else:
+                        found.append(['say', step['text_delta']])
+                        last = 'step%s' % step.get('step_index')
+                continue
+            ev = e.get('event') if e.get('type') == 'stream_event' else None
+            if isinstance(ev, dict):
+                d = ev.get('content_block') if ev.get('type') == 'content_block_start' else ev.get('delta') if ev.get('type') == 'content_block_delta' else None
+                kind = {'text': 'say', 'text_delta': 'say', 'thinking': 'think', 'thinking_delta': 'think'}.get(d.get('type')) if isinstance(d, dict) else None
+                if kind:
+                    words = True
+                    t = d.get('text') or d.get('thinking') or ''
+                    if ev['type'] == 'content_block_start' or last != kind or not found:
+                        found.append([kind, t])
+                    else:
+                        found[-1][1] += t
+                    last = kind
+                continue
+            try:
+                new = [x for x in live_event(e) if not (words and x[0] == 'say')]
+            except (TypeError, AttributeError, KeyError):
+                continue
+            if (e.get('item') or {}).get('type') == 'reasoning':
+                new = [['think', x[1]] for x in new]
+            for x in new:
+                found.append(list(x))
+                last = None
+    out, n = [], 0
+    for k, t in reversed(found):
+        t = re.sub(r'[\x00-\x09\x0b-\x1f\x7f-\x9f]+', ' ', t).strip()
+        if k == 'do' and re.match(r'Using (ToolSearch|StructuredOutput)', t):
+            continue
+        t = live_hide(t.replace(HOME + '/', '~/'))
+        t = t[:200] if k == 'do' else t[-900:] if k == 'think' else t[:2500]
+        n += len(t)
+        if n > 6000 or len(out) >= 20:
+            break
+        if t and (not out or out[0] != [k, t]):
+            out.insert(0, [k, t.encode('utf8', 'ignore').decode('utf8')])
+    return out
+
+
+def chat_live(cid, path):
+    """Sends what one AI is doing to its window, about every 2 seconds, until it is finished."""
+    was = None
+    while cid in chatting:
+        time.sleep(1.5)
+        try:
+            now = chat_lines(path)
+            if now and now != was and cid in chatting:
+                call('said', {'id': cid, 'state': 'running', 'live': now})
+                was = now
+        except Exception:
+            pass  # the window is only for looking, the answer comes anyway
+
+
 def chat(c):
     """One question of the group chat for one AI. Nothing of it stays on this computer."""
     body, folder, logs = {'id': c['id'], 'state': 'failed'}, None, os.path.join(TMP, 'chat-%d' % int(c['id']))
@@ -569,9 +645,14 @@ def chat(c):
         else:
             def started(p):
                 chatting[c['id']] = p
+                threading.Thread(target=chat_live, args=(c['id'], os.path.join(logs, 'out.txt')), daemon=True).start()
             state, ans, note, _, tokens = run_ai(c['ai'], c['prompt'].replace('{{PICTURES}}', '\n'.join(pics)), folder, logs, None, 4, 'chat', started)
             if ans and note.startswith('Blocked: '):  # it was refused something it didn't need
                 state = 'done'
+            try:
+                body['live'] = chat_lines(os.path.join(logs, 'out.txt'))
+            except OSError:
+                pass
             body.update(state=state, text=ans[:4000].encode('utf8', 'ignore').decode('utf8'), note=note[:200])
             if tokens['msgs']:
                 body['tokens'] = dict(tokens, machine=config().get('ID', 'my-mac'), model={'chatgpt': 'codex', 'claude': 'claude-code', 'gemini': 'antigravity', 'grok': 'grok-build', 'deepseek': 'deepseek-v4.1-flash-free'}[c['ai']])
@@ -712,7 +793,7 @@ def live_hide(t):
 watch = {'on': False, 'fast': False}  # someone has the live windows open, or the group chat
 LIVE = {}
 DOING = {'exec': 'Running a command', 'shell': 'Running a command', 'bash': 'Running a command', 'image_generation': 'Drawing a picture', 'wait': 'Waiting for a command', 'todowrite': 'Updating its plan'}
-VERB = {'read': 'Reading', 'edit': 'Editing', 'multiedit': 'Editing', 'write': 'Writing', 'grep': 'Searching for', 'glob': 'Looking for files', 'websearch': 'Searching the web for', 'webfetch': 'Opening'}
+VERB = {'read': 'Reading', 'edit': 'Editing', 'multiedit': 'Editing', 'write': 'Writing', 'grep': 'Searching for', 'glob': 'Looking for files', 'websearch': 'Searching the web for', 'searchweb': 'Searching the web for', 'readurlcontent': 'Opening', 'webfetch': 'Opening'}
 
 
 def live_cmd(c):
@@ -951,7 +1032,7 @@ def main():
         except Exception as x:
             watch['on'] = watch['fast'] = False
             log('problem: %s' % x)
-        time.sleep(1 if once else 6 if watch['on'] or watch['fast'] else EVERY)
+        time.sleep(1 if once else 2 if chatting else 6 if watch['on'] or watch['fast'] else EVERY)
 
 
 if __name__ == '__main__':

@@ -223,7 +223,7 @@ $secret = '(?i)(bearer\s+\S+|(token|key|password|passwd|secret)["'']?\s*[=:]\s*\
 # The live windows on the Jobs page: each AI's newest lines, only while someone has them open.
 $watch = $false; $live = @{}
 $doing = @{ exec = 'Running a command'; shell = 'Running a command'; bash = 'Running a command'; image_generation = 'Drawing a picture'; wait = 'Waiting for a command'; todowrite = 'Updating its plan' }
-$verb = @{ read = 'Reading'; edit = 'Editing'; multiedit = 'Editing'; write = 'Writing'; grep = 'Searching for'; glob = 'Looking for files'; websearch = 'Searching the web for'; webfetch = 'Opening' }
+$verb = @{ read = 'Reading'; edit = 'Editing'; multiedit = 'Editing'; write = 'Writing'; grep = 'Searching for'; glob = 'Looking for files'; websearch = 'Searching the web for'; searchweb = 'Searching the web for'; readurlcontent = 'Opening'; webfetch = 'Opening' }
 # A command in words a person understands.
 function Live-Cmd([string]$c) {
   $c = ($c -replace '^\s*(cd|Set-Location)\s+("[^"]*"|''[^'']*''|\S+)\s*(&&|;|\n)\s*', '').Trim(); $one = ($c -split "`n")[0].Trim(); $w = @($one -split '\s+')
@@ -255,6 +255,7 @@ function Live-Event($e) {
   elseif ($kind -eq 'file_change') { [void]$o.Add(@('do', ('Editing ' + ((@($i.changes) | Select-Object -First 4 | ForEach-Object { ([string]$_.path -split '[\\/]')[-1] }) -join ', ')))) }
   elseif ($kind -eq 'web_search') { [void]$o.Add(@('do', $(if ($i.query) { "Searching the web for $($i.query)" } else { 'Searching the web' }))) }
   elseif ($kind -in 'tool_call', 'mcp_tool_call') { if ($t -eq 'item.started') { [void]$o.Add((Live-Tool $i.tool $(if ($i.input) { $i.input } else { $i.arguments }))) } }
+  elseif ($e.step_update) { if ($e.step_update.tool_name -and $e.step_update.state -eq 'ACTIVE') { [void]$o.Add((Live-Tool $e.step_update.tool_name $e.step_update.tool_info.parameters)) } }
   elseif ($t -eq 'text') { [void]$o.Add(@('say', $(if ($p.text) { $p.text } else { $e.text }))) }
   elseif ($t -eq 'tool_use' -and $p.tool) { [void]$o.Add((Live-Tool $p.tool $p.state.input)) }
   elseif ($t -eq 'assistant' -and $e.message.content -is [array]) { foreach ($c in $e.message.content) { if ($c.type -eq 'text') { [void]$o.Add(@('say', $c.text)) } elseif ($c.type -eq 'tool_use') { [void]$o.Add((Live-Tool $c.name $c.input)) } } }
@@ -331,9 +332,14 @@ function Start-Chat($one) {
 }
 function Send-Chats {
   foreach ($id in @($chats.Keys)) {
-    $one = $chats[$id]; if (-not $one.p.HasExited) { continue }
+    $one = $chats[$id]
+    if (-not $one.p.HasExited) {  # its window shows what it is doing
+      try { $f = "$($one.job)/log.jsonl"; if (Test-Path -LiteralPath $f) { $l = Live-Lines $f; $sig = $l | ConvertTo-Json -Compress -Depth 4; if ($l.Count -and $sig -ne $one.sig) { $one.sig = $sig; $null = Ask-Cortex 'said' @{ id = [long]$id; state = 'running'; live = @($l | Select-Object -Last 20) } } } } catch { }
+      continue
+    }
     $b = @{ id = [long]$id; state = 'failed'; note = 'no answer' }
     if (Test-Path -LiteralPath "$($one.base)/result.json") { $o = [IO.File]::ReadAllText("$($one.base)/result.json") | ConvertFrom-Json; $b.state = [string]$o.state; $b.note = [string]$o.note; if ($b.note.Length -gt 200) { $b.note = $b.note.Substring(0, 200) }; $t = [string]$o.result; if ($t.Length -gt 4000) { $t = $t.Substring(0, 4000) }; $b.text = $t; if ($o.tokens) { $b.tokens = $o.tokens } }
+    try { $l = Live-Lines "$($one.job)/log.jsonl"; if ($l.Count) { $b.live = @($l | Select-Object -Last 20) } } catch { }
     try { $null = Ask-Cortex 'said' $b } catch { $one.tries++; if ($one.tries -lt 5) { continue } }
     Log "chat $id for $($one.ai): $($b.state)"; $chats.Remove($id); Remove-Item -LiteralPath $one.base, $one.job -Recurse -Force -ErrorAction SilentlyContinue
   }
@@ -434,6 +440,6 @@ while ($true) {
     if ($takenAt -lt (Get-Date).AddMinutes(-10)) { Get-Takeover; $takenAt = Get-Date }
   } catch { $watch = $false; $fast = $false; Log "problem: $($_.Exception.Message)" }
   if ($Once -and $running.Count -eq 0 -and $waiting.Count -eq 0 -and $chats.Count -eq 0 -and -not $judge) { break }
-  if ($Once) { Start-Sleep -Seconds 1 } else { Start-Sleep -Seconds $(if ($watch -or $fast) { 6 } else { 45 }) }
+  if ($Once) { Start-Sleep -Seconds 1 } else { Start-Sleep -Seconds $(if ($chats.Count) { 2 } elseif ($watch -or $fast) { 6 } else { 45 }) }
 }
 $mutex.ReleaseMutex()

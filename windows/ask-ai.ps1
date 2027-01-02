@@ -131,7 +131,7 @@ if ($Ai -eq 'chatgpt') {
   if ($st -match 'api key') { Stop-Job 'ChatGPT is signed in with an API key here, and that costs money for each job. Run codex logout, then codex login, and choose Sign in with ChatGPT.' }
   # Codex keeps itself inside this folder with its own Windows sandbox. Your connected apps and MCP servers (like Supabase) are off for the job.
   $a = $(if ($Judge) { 'exec --sandbox read-only' } else { 'exec --sandbox workspace-write' }) + ' --skip-git-repo-check --disable apps --disable plugins'
-  if ($Chat) { $a += ' -c model_reasoning_effort=low' }  # a question of the group chat is small
+  if ($Chat) { $a += ' -c model_reasoning_effort=low -c web_search=live' }  # a question of the group chat is small, and may be about the news
   $ch = $env:CODEX_HOME; if (-not $ch) { $ch = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.codex' }
   $ct = Join-Path $ch 'config.toml'
   if (Test-Path -LiteralPath $ct) {
@@ -151,11 +151,13 @@ if ($Ai -eq 'chatgpt') {
   # Claude gets file tools only, kept to this folder: no commands, no web, no connectors, none of your own settings.
   $a = '-p --output-format json --restricted --strict-mcp-config --setting-sources "" --tools "Read,Write,Edit,Glob,Grep" --allowedTools "Write,Edit" --permission-mode acceptEdits'
   if ($Judge) { $a = '-p --output-format json --model sonnet --restricted --strict-mcp-config --setting-sources "" --tools "" --disable-slash-commands --permission-mode dontAsk --no-session-persistence' }
-  if ($Chat -and $list.Count) { $a = $a.Replace('--tools ""', '--tools "Read"') }  # it may look at the pictures of the question, and only in this folder
+  # In the group chat it may search the web, and look at the pictures in this folder. Its window shows each step while it works.
+  if ($Chat) { $a = $a.Replace('--tools ""', $(if ($list.Count) { '--tools "WebSearch,Read"' } else { '--tools "WebSearch"' }) + ' --allowedTools "WebSearch"').Replace('--output-format json', '--output-format stream-json --verbose') }
   if ($session) { $a += " --resume $session" }
 } elseif ($Ai -eq 'gemini') {
   # Gemini asks before it changes anything, and nobody is here to say yes. So it reads and answers, and its answer comes back as text.
   $a = '-p "Read the file PROMPT.md in this folder and do that job. If you are not allowed to write files, put the whole result in your answer." --output-format json --sandbox'
+  if ($Chat) { $a = $a.Replace('--output-format json', '--output-format stream-json') }
   if ($session) { $a += " --conversation $session" }
 } else {
   # Grok reads and answers only. It can't change files or run commands, so its answer comes back as text.
@@ -197,6 +199,10 @@ $in = 0; $outT = 0; $cached = 0; $msgs = 0; $usage = @(); $text = New-Object Sys
 $raw = ''; if (Test-Path -LiteralPath $log) { $raw = [IO.File]::ReadAllText($log) }
 $errText = ''; if (Test-Path -LiteralPath $err) { $errText = [IO.File]::ReadAllText($err).Replace([string][char]0, '') }
 $raw = $raw.Replace([string][char]0, ''); if ('grok', 'claude', 'gemini' -ccontains $Ai) { $lines = @($raw) } else { $lines = $raw -split "`r?`n" }
+if ($Chat -and ('claude', 'gemini' -ccontains $Ai)) {  # one line for each step, and the answer is in the line called result
+  $lines = @()
+  foreach ($l in ($raw -split "`r?`n")) { if ($l -notmatch '"(type|event)" *: *"result"') { continue }; try { $e = $l | ConvertFrom-Json } catch { continue }; if ($e.type -eq 'result') { $lines = @($l) } elseif ($e.event -eq 'result' -and $e.result) { $lines = @($e.result | ConvertTo-Json -Compress -Depth 8) } }
+}
 foreach ($l in $lines) {
   if (-not $l.Trim().StartsWith('{')) { continue }
   try { $e = $l | ConvertFrom-Json } catch { continue }
