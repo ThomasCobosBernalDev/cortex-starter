@@ -29,11 +29,11 @@ function Stop-Job([string]$m) {
 }
 
 # The job runner hands everything over in one file, so nothing has to be quoted.
-$Judge = $false; $Fetch = ''
+$Judge = $false; $Chat = $false; $Fetch = ''
 if ($Spec) {
   $o = [IO.File]::ReadAllText($Spec) | ConvertFrom-Json
   $Ai = [string]$o.ai; $Project = [string]$o.project; $Job = [string]$o.job; $PromptFile = [string]$o.promptFile; $Dont = [string]$o.dont
-  if ($o.root) { $Root = [string]$o.root }; $Judge = [bool]$o.judge; $Fetch = [string]$o.fetch
+  if ($o.root) { $Root = [string]$o.root }; $Judge = [bool]$o.judge; $Chat = [bool]$o.chat; $Fetch = [string]$o.fetch
   $Files = [string]$o.files; $MaxMinutes = [math]::Max(1, [math]::Min(240, [int]$o.minutes)); $Continue = [bool]$o.continue
 }
 if ('chatgpt', 'claude', 'gemini', 'grok', 'deepseek' -cnotcontains $Ai) { Stop-Job 'Ai must be chatgpt, claude, gemini, grok or deepseek.' }
@@ -131,6 +131,7 @@ if ($Ai -eq 'chatgpt') {
   if ($st -match 'api key') { Stop-Job 'ChatGPT is signed in with an API key here, and that costs money for each job. Run codex logout, then codex login, and choose Sign in with ChatGPT.' }
   # Codex keeps itself inside this folder with its own Windows sandbox. Your connected apps and MCP servers (like Supabase) are off for the job.
   $a = $(if ($Judge) { 'exec --sandbox read-only' } else { 'exec --sandbox workspace-write' }) + ' --skip-git-repo-check --disable apps --disable plugins'
+  if ($Chat) { $a += ' -c model_reasoning_effort=low' }  # a question of the group chat is small
   $ch = $env:CODEX_HOME; if (-not $ch) { $ch = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.codex' }
   $ct = Join-Path $ch 'config.toml'
   if (Test-Path -LiteralPath $ct) {
@@ -150,6 +151,7 @@ if ($Ai -eq 'chatgpt') {
   # Claude gets file tools only, kept to this folder: no commands, no web, no connectors, none of your own settings.
   $a = '-p --output-format json --restricted --strict-mcp-config --setting-sources "" --tools "Read,Write,Edit,Glob,Grep" --allowedTools "Write,Edit" --permission-mode acceptEdits'
   if ($Judge) { $a = '-p --output-format json --model sonnet --restricted --strict-mcp-config --setting-sources "" --tools "" --disable-slash-commands --permission-mode dontAsk --no-session-persistence' }
+  if ($Chat -and $list.Count) { $a = $a.Replace('--tools ""', '--tools "Read"') }  # it may look at the pictures of the question, and only in this folder
   if ($session) { $a += " --resume $session" }
 } elseif ($Ai -eq 'gemini') {
   # Gemini asks before it changes anything, and nobody is here to say yes. So it reads and answers, and its answer comes back as text.

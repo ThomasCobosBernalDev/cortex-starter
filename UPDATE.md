@@ -64,6 +64,12 @@ No. Your projects read the rules and the latest state from your Cortex at the st
 
 ## What changed
 
+### 2027-01-02-11
+- **Group chat.** Ask one question, and every AI you pick answers once, in a few sentences. Drop in up to three pictures, for example two thumbnails. Tap **Let them discuss** and each one reacts to the others. Each AI gets only your question and the one before it, and one that is close to its limit sits out, so it uses very little. Nothing runs until you ask. It needs the computer line once more, and the computer on and awake.
+- **The nightly copy into your Cortex** is a ready prompt now: once a night your AI copies new notes, documents, skills and pages into the Brain, so every other AI can find them. [EXTRAS.md, number 7](EXTRAS.md#7-copy-your-notes-into-the-brain-every-night). Offer it to people who don't have it yet.
+- **Less usage for work on a schedule.** New rule for the AI team: scans, nightly copies and daily checks run on a smaller model, and one usage check is enough. Look at the scheduled tasks the owner already has, and offer to switch them.
+- (the whole `setup.sql`, the dashboard, and the line for the computer.)
+
 ### 2027-01-02-10
 - **Cortex as a full-page phone app that stays private.** Your own computer can show your dashboard on your phone through Tailscale, so the page isn't on the public internet and your phone holds no database key. Steps: [EXTRAS.md](EXTRAS.md#your-dashboard-on-your-phone-from-your-own-computer). Optional.
 - **The file list opens fast again,** also with thousands of notes.

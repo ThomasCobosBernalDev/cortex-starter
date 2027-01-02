@@ -11,7 +11,7 @@ An AI that should get no jobs on this Mac: put its name on a line in Cortex/ai-o
 import base64, glob, json, os, re, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 import urllib.error, urllib.request
 
-KIT = '2027-01-02-9'  # version of this script
+KIT = '2027-01-02-11'  # version of this script
 HOME = os.path.expanduser('~')
 DIR = os.path.join(HOME, 'Cortex')
 ROOT = os.path.join(DIR, 'AI Jobs')
@@ -162,7 +162,7 @@ def codex_lock():
 
 
 def command(ai, folder, prompt_file, last, sid, mins, tools):
-    """The command line, and the file it reads the prompt from (or None). tools=False: it may only answer."""
+    """The command line, and the file it reads the prompt from (or None). tools=False: it may only answer. tools='chat': a question of the group chat, answered fast."""
     exe = program(ai)
     if not exe:
         raise RuntimeError('Not started: %s is not installed on this Mac' % ai)
@@ -170,18 +170,20 @@ def command(ai, folder, prompt_file, last, sid, mins, tools):
         raise RuntimeError('Not started: the saved chat id is damaged')
     if ai == 'chatgpt':
         safe = ['--skip-git-repo-check', '--ignore-user-config', '-c', 'default_permissions="jobs"', '-c', codex_lock(), '-c', 'approval_policy="never"', '--json', '-o', last]
+        if tools == 'chat':
+            safe = safe[:-3] + ['-c', 'model_reasoning_effort="low"'] + safe[-3:]
         return [exe, 'exec'] + (['resume'] + safe + [sid, '-'] if sid else safe + ['-']), prompt_file
     if ai == 'claude':
         flags = ['-p', '--output-format', 'json', '--restricted', '--strict-mcp-config']
-        if not tools:  # no tools, no connectors, no hooks, nothing saved
-            return [exe] + flags + ['--model', 'sonnet', '--tools', '', '--safe-mode', '--disable-slash-commands', '--no-chrome', '--permission-mode', 'dontAsk', '--no-session-persistence'], prompt_file
+        if not tools or tools == 'chat':  # no connectors, no hooks, nothing saved. For a picture in the chat it may read, and only its own folder
+            return [exe] + flags + ['--model', 'sonnet', '--tools', 'Read' if tools and os.listdir(os.path.join(folder, 'input')) else '', '--safe-mode', '--disable-slash-commands', '--no-chrome', '--permission-mode', 'dontAsk', '--no-session-persistence'], prompt_file
         return [exe] + flags + ['--setting-sources', '', '--tools', 'Read,Write,Edit,Glob,Grep', '--allowedTools', 'Write,Edit', '--permission-mode', 'acceptEdits'] + (['--resume', sid] if sid else []), prompt_file
     if ai == 'deepseek':
         state = os.path.join(DEEP_STATE, re.sub(r'[^A-Za-z0-9-]', '_', os.path.relpath(folder, ROOT)))
         os.makedirs(state, exist_ok=True)
         return [DEEP_RUN, folder, state, 'run', '--auto', '--format', 'json'] + (['-s', sid] if sid else []), prompt_file
     if ai == 'grok':
-        return [exe, '--prompt-file', prompt_file, '--cwd', folder, '--sandbox', 'cortexjobs', '--always-approve', '--max-turns', '80' if tools else '3',
+        return [exe, '--prompt-file', prompt_file, '--cwd', folder, '--sandbox', 'cortexjobs', '--always-approve', '--max-turns', '8' if tools == 'chat' else '80' if tools else '3',
                 '--output-format', 'streaming-messages-json'] + (['-r', sid] if sid else []), None
     with open(prompt_file, encoding='utf8') as f:
         text = f.read()
@@ -548,6 +550,47 @@ def work(j):
         send_made(jid, folder, made, key_frames(ans, folder) if j['job'].startswith('SAVE-') else ())
 
 
+chatting = {}
+
+
+def chat(c):
+    """One question of the group chat for one AI. Nothing of it stays on this computer."""
+    body, folder, logs = {'id': c['id'], 'state': 'failed'}, None, os.path.join(TMP, 'chat-%d' % int(c['id']))
+    try:
+        folder = os.path.join(os.path.realpath(ROOT), 'chat', '%s-%d' % (c['ai'], int(c['id'])))
+        os.makedirs(os.path.join(folder, 'input'), exist_ok=True)
+        pics = []
+        for n, b in enumerate(c.get('pics') or [], 1):
+            pics.append(os.path.join(folder, 'input', 'picture-%d.jpg' % n))
+            with open(pics[-1], 'wb') as f:
+                f.write(base64.b64decode(b))
+        if c['ai'] == 'grok' and not grok_room():
+            body['state'] = 'limit'
+        else:
+            def started(p):
+                chatting[c['id']] = p
+            state, ans, note, _, tokens = run_ai(c['ai'], c['prompt'].replace('{{PICTURES}}', '\n'.join(pics)), folder, logs, None, 4, 'chat', started)
+            if ans and note.startswith('Blocked: '):  # it was refused something it didn't need
+                state = 'done'
+            body.update(state=state, text=ans[:4000].encode('utf8', 'ignore').decode('utf8'), note=note[:200])
+            if tokens['msgs']:
+                body['tokens'] = dict(tokens, machine=config().get('ID', 'my-mac'), model={'chatgpt': 'codex', 'claude': 'claude-code', 'gemini': 'antigravity', 'grok': 'grok-build', 'deepseek': 'deepseek-v4.1-flash-free'}[c['ai']])
+    except Exception as x:
+        body['note'] = str(x)[:200]
+    for t in range(4):
+        try:
+            call('said', body)
+            break
+        except Exception as x:
+            log('could not send a chat answer: %s' % x)
+            time.sleep(10 * (t + 1))
+    log('chat %s for %s: %s %s' % (c['id'], c['ai'], body['state'], '' if body['state'] == 'done' else body.get('note') or ''))
+    if folder:
+        for d in (folder, logs, os.path.join(DEEP_STATE, re.sub(r'[^A-Za-z0-9-]', '_', os.path.relpath(folder, os.path.realpath(ROOT))))):
+            shutil.rmtree(d, ignore_errors=True)
+    chatting.pop(c['id'], None)
+
+
 def judge(j):
     """Asks your main AI one small question and sends the text back. Never acts on the text."""
     body = {'id': j['id']}
@@ -666,7 +709,7 @@ def live_hide(t):
     return SECRET.sub('[hidden]', t)
 
 
-watch = {'on': False}  # someone has the live windows open
+watch = {'on': False, 'fast': False}  # someone has the live windows open, or the group chat
 LIVE = {}
 DOING = {'exec': 'Running a command', 'shell': 'Running a command', 'bash': 'Running a command', 'image_generation': 'Drawing a picture', 'wait': 'Waiting for a command', 'todowrite': 'Updating its plan'}
 VERB = {'read': 'Reading', 'edit': 'Editing', 'multiedit': 'Editing', 'write': 'Writing', 'grep': 'Searching for', 'glob': 'Looking for files', 'websearch': 'Searching the web for', 'webfetch': 'Opening'}
@@ -801,7 +844,7 @@ def seen_now(ids):
 
 
 def quit_all(*_):
-    for p in [judging['p']] + list(running.values()):
+    for p in [judging['p']] + list(running.values()) + list(chatting.values()):
         if p:
             stop(p)
     os._exit(0)
@@ -870,7 +913,7 @@ def main():
             with lock:
                 ids = list(running)
             # a newer script was put here: stop between jobs, and the Mac starts the new one
-            if not ids and not judging['on'] and os.path.getmtime(os.path.abspath(__file__)) != mine:
+            if not ids and not judging['on'] and not chatting and os.path.getmtime(os.path.abspath(__file__)) != mine:
                 log('new script, starting again')
                 return
             if time.time() - checked > 600:
@@ -884,10 +927,10 @@ def main():
                     subprocess.Popen([sys.executable, LINKS, '--update'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=ENV, start_new_session=True)
             off = switched_off()
             on = [a for a in signed if signed[a] is not False and a not in off]
-            if once and asked and not ids and not judging['on']:
+            if once and asked and not ids and not judging['on'] and not chatting:
                 return
-            got = call('next', {'kit': KIT, 'seen': seen_now(ids), 'running': ids, 'have': on, 'signed_out': [a for a in signed if signed[a] is False and a not in off], 'can': can, 'judges': [a for a in on if a != 'deepseek'], 'judge': not judging['on'] and not (once and asked)}) if not (once and asked) else {'ok': True}
-            asked, watch['on'] = True, bool(got.get('watch'))
+            got = call('next', {'kit': KIT, 'seen': seen_now(ids), 'running': ids, 'have': on, 'signed_out': [a for a in signed if signed[a] is False and a not in off], 'can': can, 'chat': on, 'judges': [a for a in on if a != 'deepseek'], 'judge': not judging['on'] and not (once and asked)}) if not (once and asked) else {'ok': True}
+            asked, watch['on'], watch['fast'] = True, bool(got.get('watch')), bool(got.get('fast'))
             if not got.get('ok'):
                 log('Cortex said no: %s' % got.get('error'))
             for j in got.get('jobs') or []:
@@ -895,6 +938,9 @@ def main():
                     running.setdefault(j['id'], None)
                 log('%s %s (%s): started' % (j['project'], j['job'], j['ai']))
                 threading.Thread(target=work, args=(j,), daemon=True).start()
+            for c in got.get('chat') or []:
+                chatting[c['id']] = None
+                threading.Thread(target=chat, args=(c,), daemon=True).start()
             if got.get('judge') and not judging['on']:
                 judging['on'] = True
                 threading.Thread(target=judge, args=(got['judge'],), daemon=True).start()
@@ -903,9 +949,9 @@ def main():
                 get_takeover()
                 taken = time.time()
         except Exception as x:
-            watch['on'] = False
+            watch['on'] = watch['fast'] = False
             log('problem: %s' % x)
-        time.sleep(1 if once else 6 if watch['on'] else EVERY)
+        time.sleep(1 if once else 6 if watch['on'] or watch['fast'] else EVERY)
 
 
 if __name__ == '__main__':

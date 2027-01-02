@@ -17,6 +17,7 @@ Cortex is one dashboard and one memory behind all of them:
 - **Nothing you pay for goes to waste.** See how much of each AI you have used and when it resets.
 - **Main AI out of usage?** Ask another one to fix it. Your main AI checks the change when it is back. [How](EXTRAS.md#15-when-your-main-ai-is-out-of-usage)
 - **Your AIs work as a team.** Your main AI plans and hands out jobs. The others do them, even while your main one is at its limit. An AI with nothing to do gets new jobs by itself.
+- **Ask all of them at once.** In the group chat, every AI answers the same question in a few sentences. Good for "which one is better?", also with pictures.
 - **Your computer is on it too.** How busy it is, which apps work the hardest, and whether it is on, from your phone.
 
 You don't need to know how to code. You paste two texts, and your AI sets it up with you, one click at a time.
@@ -166,7 +167,9 @@ Open a project and its map shows every step, where it branches, what is running 
 | | |
 |---|---|
 | ![Jobs](docs/jobs.jpg) | ![Saved](docs/saved.jpg) |
-| ![Live windows](docs/live.jpg) | |
+| ![Live windows](docs/live.jpg) | ![Group chat](docs/chat.jpg) |
+
+**Group chat:** one question, one short answer from each AI you pick, and a button that lets them discuss it. An AI close to its limit sits out.
 
 ### Make it yours
 

@@ -8,7 +8,7 @@
 # Teach the AIs here to step in when your main AI is out of usage:  ... -File cortex-jobs.ps1 -Rules Claude
 # Works with the PowerShell that comes with Windows (5.1). Keep this file plain ASCII.
 param([switch]$Install, [switch]$Uninstall, [switch]$Once, [string]$Rules)
-$kit = '2027-01-02-9'  # version of this script
+$kit = '2027-01-02-11'  # version of this script
 $ErrorActionPreference = 'Stop'
 # The AIs never get a key from your environment: an API key could cost real money.
 foreach ($n in @([Environment]::GetEnvironmentVariables().Keys)) { if ($n -match '(KEY|TOKEN|SECRET|PASSWORD)') { [Environment]::SetEnvironmentVariable($n, $null) } }
@@ -316,11 +316,33 @@ function Seen-Now {
 }
 
 $running = @{}; $waiting = New-Object Collections.ArrayList
+# The group chat: one question for one AI. Nothing of it stays on this computer.
+$chats = @{}; $fast = $false
+function Start-Chat($one) {
+  $id = [string][long]$one.id; $base = Join-Path $tmp "chat-$id"; $root = Join-Path $tmp 'chats'; $pics = @(); $n = 0
+  New-Item -ItemType Directory -Force -Path $base | Out-Null
+  foreach ($b in @($one.pics)) { if (-not $b) { continue }; $n++; $f = Join-Path $base "picture-$n.jpg"; [IO.File]::WriteAllBytes($f, [Convert]::FromBase64String([string]$b)); $pics += $f }
+  $names = @($pics | ForEach-Object { Join-Path $root "chat/C-$id/input/$([IO.Path]::GetFileName($_))" })
+  [IO.File]::WriteAllText("$base/q.txt", ([string]$one.prompt).Replace('{{PICTURES}}', ($names -join "`n")), $utf8)
+  $s = @{ ai = $one.ai; project = 'chat'; job = "C-$id"; promptFile = "$base/q.txt"; dont = 'Anything else than answering the question.'; files = ($pics -join '|'); minutes = 4; continue = $false; judge = $true; chat = $true; root = $root }
+  [IO.File]::WriteAllText("$base/spec.json", ($s | ConvertTo-Json -Compress), $utf8)
+  $p = Start-Process -FilePath $shell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$ask`" -Spec `"$base/spec.json`" -ResultFile `"$base/result.json`"" -RedirectStandardOutput "$base/out.txt" -RedirectStandardError "$base/err.txt" -PassThru -NoNewWindow
+  $null = $p.Handle; $chats[$id] = @{ p = $p; ai = [string]$one.ai; base = $base; job = (Join-Path $root "chat/C-$id"); tries = 0 }
+}
+function Send-Chats {
+  foreach ($id in @($chats.Keys)) {
+    $one = $chats[$id]; if (-not $one.p.HasExited) { continue }
+    $b = @{ id = [long]$id; state = 'failed'; note = 'no answer' }
+    if (Test-Path -LiteralPath "$($one.base)/result.json") { $o = [IO.File]::ReadAllText("$($one.base)/result.json") | ConvertFrom-Json; $b.state = [string]$o.state; $b.note = [string]$o.note; if ($b.note.Length -gt 200) { $b.note = $b.note.Substring(0, 200) }; $t = [string]$o.result; if ($t.Length -gt 4000) { $t = $t.Substring(0, 4000) }; $b.text = $t; if ($o.tokens) { $b.tokens = $o.tokens } }
+    try { $null = Ask-Cortex 'said' $b } catch { $one.tries++; if ($one.tries -lt 5) { continue } }
+    Log "chat $id for $($one.ai): $($b.state)"; $chats.Remove($id); Remove-Item -LiteralPath $one.base, $one.job -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
 Log 'started'
 $mine = (Get-Item -LiteralPath $PSCommandPath).LastWriteTimeUtc
 while ($true) {
   # A newer script was put here: stop between jobs, and the task starts the new one within five minutes.
-  if ($running.Count -eq 0 -and $waiting.Count -eq 0 -and -not $judge -and (Get-Item -LiteralPath $PSCommandPath).LastWriteTimeUtc -ne $mine) { Log 'new script, starting again'; break }
+  if ($running.Count -eq 0 -and $waiting.Count -eq 0 -and $chats.Count -eq 0 -and -not $judge -and (Get-Item -LiteralPath $PSCommandPath).LastWriteTimeUtc -ne $mine) { Log 'new script, starting again'; break }
   try {
     # New programs are found without a restart.
     if ($env:OS -eq 'Windows_NT') { $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:APPDATA\npm;$env:USERPROFILE\.local\bin;$env:USERPROFILE\.grok\bin;$env:LOCALAPPDATA\agy\bin" }
@@ -368,6 +390,7 @@ while ($true) {
     $out = @($have | Where-Object { $offAi -notcontains $_ -and $signed[$_] -eq 'no' })
     $have = @($have | Where-Object { $offAi -notcontains $_ -and $signed[$_] -ne 'no' })
     if ($canAt -lt (Get-Date).AddMinutes(-10)) { $can = @(Look-Links); $canAt = Get-Date }
+    Send-Chats
     # the answer to a question of Cortex goes back first
     if ($judge -and $judge.p.HasExited) {
       $b = @{ id = $judge.id }; $o = $null
@@ -375,10 +398,10 @@ while ($true) {
       if ($o -and $o.state -eq 'done') { $b.answer = [string]$o.result } elseif ($o) { $b.error = [string]$o.note } else { $b.error = 'no answer' }
       $null = Ask-Cortex 'judged' $b; Log "question $($judge.id) for $($judge.ai): $(if ($b.error) { 'no clear answer' } else { 'answered' })"; $judge = $null
     }
-    if ($Once -and $asked) { if ($running.Count -or $judge) { Start-Sleep -Seconds 1; continue }; if (-not $waiting.Count) { break } }
+    if ($Once -and $asked) { if ($running.Count -or $judge -or $chats.Count) { Start-Sleep -Seconds 1; continue }; if (-not $waiting.Count) { break } }
     $asked = $true
-    $r = Ask-Cortex 'next' @{ kit = $kit; seen = (Seen-Now); signed_out = $out; can = @($can); judges = @($have | Where-Object { $_ -ne 'deepseek' }); judge = (-not $judge); running = @(@($running.Keys) + @($waiting | ForEach-Object { $_.id }) | ForEach-Object { [long]$_ }); have = $have }
-    $watch = [bool]$r.watch
+    $r = Ask-Cortex 'next' @{ kit = $kit; seen = (Seen-Now); signed_out = $out; can = @($can); chat = @($have); judges = @($have | Where-Object { $_ -ne 'deepseek' }); judge = (-not $judge); running = @(@($running.Keys) + @($waiting | ForEach-Object { $_.id }) | ForEach-Object { [long]$_ }); have = $have }
+    $watch = [bool]$r.watch; $fast = [bool]$r.fast
     if (-not $r.ok) { Log "Cortex said no: $($r.error)" }
     if ($r.judge -and $r.judge.id -and -not $judge) {
       $text = [string]$r.judge.prompt; if ($text.Contains('{{PROJECT FILES}}')) { $text = $text.Replace('{{PROJECT FILES}}', (Project-Files ([string]$r.judge.project))) }
@@ -389,6 +412,7 @@ while ($true) {
       $p = Start-Process -FilePath $shell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$ask`" -Spec `"$base.json`" -ResultFile `"$base-result.json`"" -RedirectStandardOutput "$base-out.txt" -RedirectStandardError "$base-err.txt" -PassThru -NoNewWindow
       $null = $p.Handle; $judge = @{ p = $p; id = [long]$r.judge.id; ai = $r.judge.ai; result = "$base-result.json" }
     }
+    foreach ($one in @($r.chat)) { if ($one -and $one.id) { try { Start-Chat $one } catch { Log "chat $($one.id): $($_.Exception.Message)"; $null = Ask-Cortex 'said' @{ id = [long]$one.id; state = 'failed'; note = 'It could not be started.' } } } }
     foreach ($j in @($r.jobs)) {
       if (-not $j) { continue }
       $base = Join-Path $tmp ([string][long]$j.id)
@@ -408,8 +432,8 @@ while ($true) {
     }
     Send-Fixes $fixSeen
     if ($takenAt -lt (Get-Date).AddMinutes(-10)) { Get-Takeover; $takenAt = Get-Date }
-  } catch { $watch = $false; Log "problem: $($_.Exception.Message)" }
-  if ($Once -and $running.Count -eq 0 -and $waiting.Count -eq 0 -and -not $judge) { break }
-  if ($Once) { Start-Sleep -Seconds 1 } else { Start-Sleep -Seconds $(if ($watch) { 6 } else { 45 }) }
+  } catch { $watch = $false; $fast = $false; Log "problem: $($_.Exception.Message)" }
+  if ($Once -and $running.Count -eq 0 -and $waiting.Count -eq 0 -and $chats.Count -eq 0 -and -not $judge) { break }
+  if ($Once) { Start-Sleep -Seconds 1 } else { Start-Sleep -Seconds $(if ($watch -or $fast) { 6 } else { 45 }) }
 }
 $mutex.ReleaseMutex()
