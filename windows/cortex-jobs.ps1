@@ -8,7 +8,7 @@
 # Teach the AIs here to step in when your main AI is out of usage:  ... -File cortex-jobs.ps1 -Rules Claude
 # Works with the PowerShell that comes with Windows (5.1). Keep this file plain ASCII.
 param([switch]$Install, [switch]$Uninstall, [switch]$Once, [string]$Rules)
-$kit = '2027-01-02-8'  # version of this script
+$kit = '2027-01-02-9'  # version of this script
 $ErrorActionPreference = 'Stop'
 # The AIs never get a key from your environment: an API key could cost real money.
 foreach ($n in @([Environment]::GetEnvironmentVariables().Keys)) { if ($n -match '(KEY|TOKEN|SECRET|PASSWORD)') { [Environment]::SetEnvironmentVariable($n, $null) } }

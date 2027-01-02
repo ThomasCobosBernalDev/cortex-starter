@@ -1,6 +1,6 @@
 # Update a Cortex that is already set up
 
-Your copy is yours alone, so nobody can change it from outside. You say when it updates, or you let your own AI do it every week (step 6). Updating keeps all your data. Paste this into your **Cortex** project, in the AI that set it up:
+Your copy is yours alone, so nobody can change it from outside. Once a day the little program on your computer looks if a newer Cortex is out. That uses no AI. When there is one, your dashboard shows it with the text to copy, and your main AI mentions it. You say when it updates. Updating keeps all your data. Paste this into your **Cortex** project, in the AI that set it up:
 
 ```
 Update my Cortex. Read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/UPDATE.md and follow it. Do everything you can yourself, and give me one click at a time for the rest.
@@ -51,21 +51,22 @@ When I say "update my Cortex", read https://raw.githubusercontent.com/ThomasCobo
 ```
 
 ### 6. Finish
-Tell them in a few lines what is new, what you checked and what you didn't. Then offer automatic updates once, in plain words, and let them choose:
-- **Do what it can by itself:** a weekly scheduled task in their AI, if their plan has those, with the text below. The one paste for the database stays theirs.
-- **Only tell me:** the same task, but it stops after step 1 and says an update is there.
-- **No:** they say "update my Cortex" when they want it.
+Tell them in a few lines what is new, what you checked and what you didn't.
 
-```
-Check my Cortex for updates. On my Supabase project named cortex read kit_version in mc.config, and the versions of my computers (extra->>'kit' in mc.machines). Compare them with https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/VERSION . If all are the same, stop and say nothing. If something is older, read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/UPDATE.md and do the parts you can do alone, like the dashboard with its pictures. Stop and ask me if something deletes data, sends data anywhere, needs a password, or would replace something I changed. Then tell me in two lines what is new, and say "an update is waiting" with the exact link and clicks for each part only I can do. Save that as a to-do: select mc.task_put('{"title":"Finish the Cortex update","note":"what to click"}');
-```
+**Looking for updates is automatic and needs no AI.** Once a day the program on their computer downloads one line from GitHub, the newest version number. Nothing about them is sent and nothing installs by itself. If a newer one is out, `mc.brief()` tells you and the dashboard shows **A new Cortex is ready**. Without a computer, `mc.brief()` asks you to look once every 8 days.
 
-Turn it on only after a clear yes, and tell them how to switch it off.
+If they still have a weekly task in their AI that looks for updates, they can turn it off, because it uses up their limit for nothing. Offer to do that.
 
 ## Do my projects have to be told?
 No. Your projects read the rules and the latest state from your Cortex at the start of each task, so a change in the database reaches all of them by itself. A chat that is open right now sees it the next time it looks. The texts you pasted into your projects and settings stay as they are, unless a version below says to paste something again. None of them says that so far.
 
 ## What changed
+
+### 2027-01-02-9
+- **Cortex looks for updates every day, without AI.** The program on your computer reads one line from GitHub once a day. When there is something new, the dashboard shows it with the text to copy. It never installs by itself. The weekly update task in your AI isn't needed any more. It needs the computer line once more.
+- **"When your main AI runs out" is on the AI plugins page:** the steps to ask ChatGPT on the computer or your phone, where you can find them without your main AI.
+- **Fixed on a Mac:** the last version kept saying the programs on the computer were old, also right after the computer line was pasted.
+- (the whole `setup.sql`, the dashboard, and the line for the computer.)
 
 ### 2027-01-02-8
 - **Watch your AIs work:** Jobs has a Live tab with one window per AI, showing what it writes and does. It only runs while you look at it and uses no AI. Gemini only speaks at the end, so its window fills when it is done. It needs the computer line once more.

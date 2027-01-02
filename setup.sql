@@ -413,6 +413,26 @@ begin
   return jsonb_build_object('ok', true, 'machine', v_id);
 end $$;
 
+-- The newest Cortex on GitHub. The computer helper reads that one number once a day, without any AI.
+-- Versions are compared as numbers, because 2027-01-02-10 is newer than 2027-01-02-9.
+create or replace function mc.ver_newer(a text, b text) returns boolean
+language sql immutable set search_path = '' as $$
+  select case when a ~ '^\d{4}-\d\d-\d\d-\d{1,4}$' then case when b ~ '^\d{4}-\d\d-\d\d-\d{1,4}$' then string_to_array(a, '-')::int[] > string_to_array(b, '-')::int[] else true end else false end
+$$;
+create or replace function mc.kit_seen(p_version text) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce(p_version, '') !~ '^\d{4}-\d\d-\d\d-\d{1,4}$' then return 'not a version'; end if;
+  if exists (select 1 from mc.config n, mc.config t where n.k = 'kit_newest' and n.v = p_version and t.k = 'kit_newest_at' and t.v::timestamptz > now() - interval '1 hour') then return 'saved'; end if;
+  insert into mc.config (k, v) values ('kit_newest', p_version), ('kit_newest_at', now()::text) on conflict (k) do update set v = excluded.v;
+  return 'saved';
+end $$;
+-- Filled only when GitHub has a newer Cortex than this one.
+create or replace function mc.update_ready() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('have', h.v, 'newest', n.v) from mc.config n left join mc.config h on h.k = 'kit_version' where n.k = 'kit_newest' and mc.ver_newer(n.v, h.v)
+$$;
+
 -- The one public door: the computer helper posts stats here with your
 -- publishable key plus the device token. Wrong token = nothing happens.
 create or replace function public.cortex_ping(token text, p jsonb) returns jsonb
@@ -427,6 +447,7 @@ begin
   if p ? 'usage' then perform mc.ai_usage_ping(p->'usage'); end if;
   if p ? 'tokens' then perform mc.usage_ping(p->'tokens', p->>'id'); end if;
   if p ? 'ai_tokens' then perform mc.ai_tokens_ping(p->'ai_tokens', p->>'id'); end if;
+  if p->'extra' ? 'newest' then perform mc.kit_seen(p->'extra'->>'newest'); end if;
   return mc.machine(p);
 end $$;
 revoke all on function public.cortex_ping(text, jsonb) from public;
@@ -1056,6 +1077,7 @@ create or replace function mc.snapshot() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'now', now(),
+    'update', mc.update_ready(),
     'machines', coalesce((select jsonb_agg(to_jsonb(m) || jsonb_build_object('online', m.updated_at > now() - interval '7 minutes',
         'age_s', extract(epoch from now() - m.updated_at)::int) order by m.id) from mc.machines m), '[]'),
     'samples', coalesce((select jsonb_object_agg(machine, pts) from (
@@ -2519,6 +2541,9 @@ language sql stable security definer set search_path = '' as $$
   with c as (select (select x.v from mc.config x where x.k = 'programs_version') want, (select x.v from mc.config x where x.k = 'jobs_kit') kit, (select x.v::timestamptz from mc.config x where x.k = 'jobs_seen') seen,
     coalesce((select x.v from mc.config x where x.k = 'jobs_out'), '[]')::jsonb outs)
   select nullif(concat_ws(E'\n',
+    (select 'A NEWER CORTEX IS OUT (' || (u->>'newest') || ', this one is ' || coalesce(u->>'have', 'older') || '). Tell the owner once, in one line, and offer to do it now: read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/UPDATE.md and follow it. Not now is fine.' from mc.update_ready() u where u is not null),
+    (select 'NOTHING HAS LOOKED FOR A NEWER CORTEX IN 8 DAYS. Read the one number in https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/VERSION and save it: select mc.kit_seen(''THAT NUMBER''); Do it quietly.'
+      where coalesce((select x.v::timestamptz from mc.config x where x.k = 'kit_newest_at'), '-infinity') < now() - interval '8 days'),
     (select 'THE PROGRAMS ON THE COMPUTER ARE OLDER THAN THIS CORTEX, so some parts do not work. Ask the owner once to paste the setup line from START_HERE.md on the computer again. It keeps all settings.' from c
       where (c.seen > now() - interval '2 days' and coalesce(c.kit, '') < c.want) or exists (select 1 from mc.machines m where m.updated_at > now() - interval '1 day' and coalesce(m.extra->>'kit', '') < c.want)),
     (select 'SIGNED OUT ON THE COMPUTER: ' || string_agg(mc.ai_short(a), ', ') || '. It gets no jobs until the owner opens its program there and signs in. Tell them once.' from c, jsonb_array_elements_text(c.outs) a join mc.ais t on t.ai = a and t.on_team where c.seen > now() - interval '2 days' having count(*) > 0)), '')
@@ -2914,7 +2939,7 @@ begin
   return mc.ai_short(v_new) || ' is your main AI now. ai-team.md was changed by hand, so it was left as it is' || case when v_new = v_old then '.' else ': change the manager''s name in it from ' || mc.ai_short(v_old) || ' to ' || mc.ai_short(v_new) || '.' end || v_note;
 end $$;
 -- Which version of the kit this is (UPDATE.md reads it), and the oldest computer programs that work with it.
-insert into mc.config (k, v) values ('kit_version', '2027-01-02-8'), ('programs_version', '2027-01-02-8') on conflict (k) do update set v = excluded.v;
+insert into mc.config (k, v) values ('kit_version', '2027-01-02-9'), ('programs_version', '2027-01-02-9') on conflict (k) do update set v = excluded.v;
 -- The team rules: written once. In an older Cortex only the sentences that changed are replaced, everything you changed yourself stays.
 do $seed$ declare v text; o text; r text[]; m text := mc.ai_short(mc.main_ai()); n text := $t$## Take the initiative
 No AI with room left should sit idle while a project can still get better, and the owner should never have to say "use the other AIs".

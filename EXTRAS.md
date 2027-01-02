@@ -126,6 +126,7 @@ You are my main AI from now on. In my Supabase project named cortex run select m
 ```
 
 ## 14. Keep it up to date
+The program on your computer looks once a day if a newer Cortex is out, without using any AI. Your dashboard then shows **A new Cortex is ready**. Nothing installs by itself. Send this to your main AI, now or when you see that:
 ```
 Update my Cortex. Read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/UPDATE.md and follow it. Do everything you can yourself, and give me one click at a time for the rest.
 ```
@@ -137,7 +138,7 @@ Your main AI reached its limit and something broke? Ask another AI on your team.
 1. Paste the setup line for your computer again ([START_HERE.md, step 4](START_HERE.md#4-their-computer-one-line)). Your AI fills it in: "Give me the setup line for my computer again".
 2. Say **Y** when it asks if your other AIs should learn how to step in, and type the name of your main AI.
 
-**Then, when your main AI is out:**
+**Then, when your main AI is out** (these steps are also in Cortex itself, on the page **AI plugins**):
 1. Open ChatGPT's **Codex** on that computer: the desktop app, or type `codex` in the terminal. Claude Code and Gemini (Antigravity) can step in the same way.
 2. Pick the folder of your project, and say it in normal words: "The game stopped working, fix this." It knows the rules by itself.
 3. Nothing to do afterwards. Your main AI sees the change in its next chat. To hear it at once, ask: "What did the other AIs change while you were away?"

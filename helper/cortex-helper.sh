@@ -76,7 +76,16 @@ read DT DF DP <<< "$(df -k /System/Volumes/Data 2>/dev/null | awk 'NR==2{printf 
 BATT=$(clean "$(pmset -g batt 2>/dev/null | grep -Eo '[0-9]+%; [a-z ]+' | head -1 | tr -d ';')")
 UP=$(clean "$(uptime | sed -E 's/.*up ([^,]+),.*/\1/')")
 TOP=$(ps -Aceo pcpu,comm -r | sed 1d | head -5 | awk '{c=$1;$1="";gsub(/^ /,"");gsub(/["\\]/,"");printf "%s{\"name\":\"%s\",\"cpu\":%s}", (NR>1?",":""), substr($0,1,40), c}')
-P="{\"id\":\"${ID:-my-mac}\",\"name\":\"$NAME\",\"model\":\"$MODEL\",\"cpu\":$CPU,\"mem_used_gb\":$MEMU,\"mem_total_gb\":$MEMT,\"mem_pct\":$MEMP,\"disk_total_gb\":${DT:-0},\"disk_free_gb\":${DF:-0},\"disk_pct\":${DP:-0},\"battery\":\"$BATT\",\"uptime\":\"$UP\",\"extra\":{\"kit\":\"2027-01-02-7\"},\"top\":[$TOP]}"
+P="{\"id\":\"${ID:-my-mac}\",\"name\":\"$NAME\",\"model\":\"$MODEL\",\"cpu\":$CPU,\"mem_used_gb\":$MEMU,\"mem_total_gb\":$MEMT,\"mem_pct\":$MEMP,\"disk_total_gb\":${DT:-0},\"disk_free_gb\":${DF:-0},\"disk_pct\":${DP:-0},\"battery\":\"$BATT\",\"uptime\":\"$UP\",\"extra\":{\"kit\":\"2027-01-02-9\"},\"top\":[$TOP]}"
+# ---- is there a newer Cortex? Once a day it downloads one line from GitHub. No AI runs, nothing about you is sent, nothing gets installed ----
+NF="$DIR/newest.txt"; NT="$DIR/newest-try.txt"
+if [ "$1" != "--print" ] && [ -z "$(find "$NF" -mmin -1440 2>/dev/null)" ] && [ -z "$(find "$NT" -mmin -60 2>/dev/null)" ]; then
+  date > "$NT"; NV=$(curl -fsL -m 10 https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/VERSION 2>/dev/null | head -c 40 | tr -d '\r\n ')
+  [[ "$NV" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{1,4}$ ]] && printf '%s' "$NV" > "$NF"
+fi
+if [ -n "$(find "$NF" -mmin -2880 2>/dev/null)" ]; then
+  NV=$(head -c 40 "$NF"); [[ "$NV" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{1,4}$ ]] && P="${P/\"extra\":\{/\"extra\":{\"newest\":\"$NV\",}"
+fi
 # ---- how much of each AI plan is used, every 15 minutes ----
 if [ -f "$DIR/cortex-usage.py" ] && { [ "$1" = "--print" ] || [ -z "$(find "$DIR/usage-read.txt" -mmin -14 2>/dev/null)" ]; }; then
   date > "$DIR/usage-read.txt"; U=$(/usr/bin/python3 "$DIR/cortex-usage.py" 2>/dev/null)

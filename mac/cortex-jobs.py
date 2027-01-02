@@ -11,7 +11,7 @@ An AI that should get no jobs on this Mac: put its name on a line in Cortex/ai-o
 import base64, glob, json, os, re, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 import urllib.error, urllib.request
 
-KIT = '2027-01-02-8'  # version of this script
+KIT = '2027-01-02-9'  # version of this script
 HOME = os.path.expanduser('~')
 DIR = os.path.join(HOME, 'Cortex')
 ROOT = os.path.join(DIR, 'AI Jobs')

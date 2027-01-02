@@ -3,7 +3,7 @@
 # Set it up once:  powershell -ExecutionPolicy Bypass -File cortex-helper.ps1 -Install -Url https://YOURID.supabase.co -Key PUBLISHABLE_KEY -Token DEVICE_TOKEN
 # Turn it off:     powershell -ExecutionPolicy Bypass -File cortex-helper.ps1 -Uninstall
 param([switch]$Install, [switch]$Uninstall, [string]$Url, [string]$Key, [string]$Token)
-$kit = '2027-01-02-8'  # version of this script
+$kit = '2027-01-02-9'  # version of this script
 $ErrorActionPreference = 'Stop'
 # The AIs never get a key from your environment: an API key could cost real money.
 foreach ($n in @([Environment]::GetEnvironmentVariables().Keys)) { if ($n -match '(KEY|TOKEN|SECRET|PASSWORD)') { [Environment]::SetEnvironmentVariable($n, $null) } }
@@ -171,6 +171,18 @@ if ($ue) {
   $n = 'a project'; if ("$($ue.CommandLine)" -match '([^\\/"]+)\.uproject') { $n = $Matches[1] }
   $x.unreal = @{ running = $true; project = $n }; $x.job = "Unreal is open: $n"
 }
+# ---- is there a newer Cortex? Once a day it downloads one line from GitHub. No AI runs, nothing about you is sent, nothing gets installed ----
+try {
+  $nf = Join-Path $dir 'newest.txt'; $nt = Join-Path $dir 'newest-try.txt'; $now = Get-Date
+  $old = { param($f, $h) -not (Test-Path -LiteralPath $f) -or (Get-Item -LiteralPath $f).LastWriteTime -lt $now.AddHours(-$h) }
+  if ((& $old $nf 24) -and (& $old $nt 1)) {
+    Set-Content -LiteralPath $nt -Value $now.ToString('s') -Encoding ASCII
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $nv = "$((Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Uri 'https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/VERSION').Content)".Trim()
+    if ($nv -match '^\d{4}-\d\d-\d\d-\d{1,4}$') { Set-Content -LiteralPath $nf -Value $nv -Encoding ASCII }
+  }
+  if (-not (& $old $nf 48)) { $nv = "$(Get-Content -LiteralPath $nf -Raw)".Trim(); if ($nv -match '^\d{4}-\d\d-\d\d-\d{1,4}$') { $x.newest = $nv } }
+} catch { }
 $p.extra = $x
 
 # ---- how many tokens Claude Code and ChatGPT (Codex) used here, per day and folder, together with the usage reading ----
