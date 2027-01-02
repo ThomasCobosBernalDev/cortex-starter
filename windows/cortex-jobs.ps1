@@ -5,9 +5,10 @@
 # A job that hits a 5-hour limit goes on by itself after the reset. Set up cortex-helper.ps1 first (same address and token).
 # Turn it on:   powershell -ExecutionPolicy Bypass -File cortex-jobs.ps1 -Install
 # Turn it off:  powershell -ExecutionPolicy Bypass -File cortex-jobs.ps1 -Uninstall
+# Teach the AIs here to step in when your main AI is out of usage:  ... -File cortex-jobs.ps1 -Rules Claude
 # Works with the PowerShell that comes with Windows (5.1). Keep this file plain ASCII.
-param([switch]$Install, [switch]$Uninstall, [switch]$Once)
-$kit = '2027-01-02-4'  # version of this script
+param([switch]$Install, [switch]$Uninstall, [switch]$Once, [string]$Rules)
+$kit = '2027-01-02-5'  # version of this script
 $ErrorActionPreference = 'Stop'
 # The AIs never get a key from your environment: an API key could cost real money.
 foreach ($n in @([Environment]::GetEnvironmentVariables().Keys)) { if ($n -match '(KEY|TOKEN|SECRET|PASSWORD)') { [Environment]::SetEnvironmentVariable($n, $null) } }
@@ -37,6 +38,23 @@ if ($Uninstall) {
   Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
   Stop-Runner
   Write-Output 'The job runner is off.'; exit 0
+}
+if ($Rules) {
+  # Adds the Cortex part to the file each AI on this computer reads in every chat. What is already there stays.
+  $part = [IO.File]::ReadAllText((Join-Path $dir 'starter/rules/stand-in.md')).Replace("`r", '').Trim().Replace('{CORTEX}', $dir.Replace('\', '/')).Replace('{MAIN}', $Rules); $done = @()
+  foreach ($x in @(@('ChatGPT (Codex)', '.codex', 'AGENTS.md'), @('Claude Code', '.claude', 'CLAUDE.md'), @('Gemini', '.gemini', 'GEMINI.md'))) {
+    $d = Join-Path $env:USERPROFILE $x[1]; if (-not (Test-Path -LiteralPath $d -PathType Container)) { continue }
+    $p = Join-Path $d $x[2]; $old = ''; if (Test-Path -LiteralPath $p) { $old = [IO.File]::ReadAllText($p) }
+    $a = $old.IndexOf('<!-- CORTEX START'); $e = $old.IndexOf('CORTEX END -->')
+    if ($a -ge 0 -and $e -gt $a) { $text = $old.Substring(0, $a) + $part + $old.Substring($e + 14) } else { $text = ($old.TrimEnd() + "`n`n" + $part + "`n").TrimStart() }
+    if ($text -ne $old) {
+      if ($old -and -not (Test-Path -LiteralPath "$p.before-cortex")) { [IO.File]::WriteAllText("$p.before-cortex", $old, $utf8) }
+      [IO.File]::WriteAllText($p, $text, $utf8)
+    }
+    $done += $x[0]
+  }
+  if (-not $done.Count) { $done = @('none found yet') }
+  Write-Output "These AIs know how to step in: $($done -join ', ')"; exit 0
 }
 $c = Get-Content -LiteralPath (Join-Path $dir 'helper.json') -Raw | ConvertFrom-Json
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -166,6 +184,31 @@ function Look-Links {
   }
   return @('made', 'fetch')
 }
+function Get-Projects {
+  $m = @{}; $f = Join-Path $dir 'projects.json'
+  if (Test-Path -LiteralPath $f) { ([IO.File]::ReadAllText($f) | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $m[$_.Name] = [string]$_.Value } }
+  return $m
+}
+# AI-FIXES.md in a project folder: what another AI changed while the main AI was away. Cortex keeps it for the main AI.
+function Send-Fixes($seen) {
+  $m = Get-Projects
+  foreach ($folder in @($m.Keys)) {
+    $p = Join-Path $folder 'AI-FIXES.md'; if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { continue }
+    $i = Get-Item -LiteralPath $p -Force
+    # a link is never followed, and a file that is still being written waits a minute
+    if ($i.LinkType -or $i.Length -gt 2000000 -or $seen[$p] -eq $i.LastWriteTimeUtc -or $i.LastWriteTimeUtc -gt [datetime]::UtcNow.AddSeconds(-60)) { continue }
+    $t = [IO.File]::ReadAllText($p).Replace([string][char]0, ''); if ($t.Length -gt 60000) { $t = $t.Substring($t.Length - 60000) }
+    $a = Ask-Cortex 'fixes' @{ project = $m[$folder]; text = $t }
+    if ($a.ok) { $seen[$p] = $i.LastWriteTimeUtc; if ($a.new) { Log "$($m[$folder]): $($a.new) new change(s) by another AI sent to Cortex" } }
+  }
+}
+# Keeps Cortex\takeover\KEY.md fresh, so another AI can step in even when it can't reach Cortex.
+function Get-Takeover {
+  $a = Ask-Cortex 'takeover' @{ projects = @((Get-Projects).Values | Select-Object -Unique) }
+  $d = Join-Path $dir 'takeover'; New-Item -ItemType Directory -Force -Path $d | Out-Null
+  foreach ($x in @($a.files)) { if ($x -and $x.project -match '^[a-z0-9][a-z0-9-]*$') { [IO.File]::WriteAllText((Join-Path $d "$($x.project).md"), [string]$x.text, $utf8) } }
+}
+$fixSeen = @{}; $takenAt = [datetime]::MinValue
 $judge = $null; $asked = $false; $signed = @{}; $signedAt = [datetime]::MinValue
 $shell = (Get-Process -Id $PID).Path
 $running = @{}; $waiting = New-Object Collections.ArrayList
@@ -258,6 +301,8 @@ while ($true) {
       $running[[string][long]$j.id] = @{ p = $p; result = "$base-result.json"; name = "$($j.project) $($j.job) ($($j.ai))"; id = [long]$j.id; project = [string]$j.project; job = [string]$j.job; at = (Get-Date).AddSeconds(-2) }
       Log "$($j.project) $($j.job) ($($j.ai)): started"
     }
+    Send-Fixes $fixSeen
+    if ($takenAt -lt (Get-Date).AddMinutes(-10)) { Get-Takeover; $takenAt = Get-Date }
   } catch { Log "problem: $($_.Exception.Message)" }
   if ($Once -and $running.Count -eq 0 -and $waiting.Count -eq 0 -and -not $judge) { break }
   if ($Once) { Start-Sleep -Seconds 1 } else { Start-Sleep -Seconds 45 }

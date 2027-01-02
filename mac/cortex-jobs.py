@@ -6,11 +6,12 @@ Set up by setup-mac.sh. Needs the same address and token as cortex-helper.sh.
   cortex-jobs.py --install      turn it on, or start it fresh with the newest script
   cortex-jobs.py --uninstall    turn it off
   cortex-jobs.py --check        which AIs are signed in here
+  cortex-jobs.py --rules NAME   teach the AIs on this Mac how to step in when NAME, your main AI, is out of usage
 An AI that should get no jobs on this Mac: put its name on a line in Cortex/ai-off.txt (chatgpt, claude, gemini, grok, deepseek)."""
 import base64, glob, json, os, re, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 import urllib.error, urllib.request
 
-KIT = '2027-01-02-4'  # version of this script
+KIT = '2027-01-02-5'  # version of this script
 HOME = os.path.expanduser('~')
 DIR = os.path.join(HOME, 'Cortex')
 ROOT = os.path.join(DIR, 'AI Jobs')
@@ -576,6 +577,70 @@ def judge(j):
     judging['on'], judging['p'] = False, None
 
 
+def project_map():
+    try:
+        with open(os.path.join(DIR, 'projects.json'), encoding='utf8') as f:
+            return {os.path.expanduser(k): v for k, v in json.load(f).items() if isinstance(v, str)}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def send_fixes(seen):
+    """AI-FIXES.md in a project folder: what another AI changed while the main AI was away. Cortex keeps it for the main AI."""
+    for folder, key in project_map().items():
+        p = os.path.join(folder, 'AI-FIXES.md')
+        try:
+            s = os.lstat(p)
+            # a link is never followed, and a file that is still being written waits a minute
+            if not stat.S_ISREG(s.st_mode) or s.st_size > 2000000 or seen.get(p) == s.st_mtime or time.time() - s.st_mtime < 60:
+                continue
+            with open(p, encoding='utf8', errors='replace') as f:
+                text = f.read()[-60000:].replace('\0', '')
+        except OSError:
+            continue
+        a = call('fixes', {'project': key, 'text': text})
+        if a.get('ok'):
+            seen[p] = s.st_mtime
+            if a.get('new'):
+                log('%s: %s new change(s) by another AI sent to Cortex' % (key, a['new']))
+
+
+def get_takeover():
+    """Keeps Cortex/takeover/KEY.md fresh, so another AI can step in even when it can't reach Cortex."""
+    a = call('takeover', {'projects': sorted(set(project_map().values()))})
+    for x in a.get('files') or []:
+        if re.match(r'^[a-z0-9][a-z0-9-]*$', x['project']):
+            os.makedirs(os.path.join(DIR, 'takeover'), exist_ok=True)
+            p = os.path.join(DIR, 'takeover', x['project'] + '.md')
+            with open(p + '.new', 'w', encoding='utf8') as f:
+                f.write(x['text'])
+            os.replace(p + '.new', p)
+
+
+def rules(main_ai):
+    """Adds the Cortex part to the file each AI on this Mac reads in every chat. What is already there stays."""
+    with open(os.path.join(DIR, 'starter', 'rules', 'stand-in.md'), encoding='utf8') as f:
+        part = f.read().strip().replace('{CORTEX}', DIR).replace('{MAIN}', main_ai or 'Claude')
+    done = []
+    for ai, d, name in (('ChatGPT (Codex)', '.codex', 'AGENTS.md'), ('Claude Code', '.claude', 'CLAUDE.md'), ('Gemini', '.gemini', 'GEMINI.md')):
+        if not os.path.isdir(os.path.join(HOME, d)):
+            continue
+        p = os.path.join(HOME, d, name)
+        old = ''
+        if os.path.exists(p):
+            with open(p, encoding='utf8') as f:
+                old = f.read()
+        text = re.sub(r'<!-- CORTEX START.*?CORTEX END -->', lambda m: part, old, flags=re.S) if 'CORTEX START' in old and 'CORTEX END -->' in old else (old.rstrip() + '\n\n' + part + '\n').lstrip()
+        if text != old:
+            if old and not os.path.exists(p + '.before-cortex'):
+                with open(p + '.before-cortex', 'w', encoding='utf8') as f:
+                    f.write(old)
+            with open(p, 'w', encoding='utf8') as f:
+                f.write(text)
+        done.append(ai)
+    print('These AIs know how to step in: ' + (', '.join(done) or 'none found yet'))
+
+
 def links_ready():
     return os.path.exists(LINKS) and subprocess.run([sys.executable, LINKS, '--ready'], env=ENV).returncode == 0
 
@@ -625,6 +690,8 @@ def main():
     if '--check' in sys.argv:
         print('signed in: ' + (', '.join(a for a, s in signed_in().items() if s) or 'none'))
         return
+    if '--rules' in sys.argv:
+        return rules(' '.join(sys.argv[sys.argv.index('--rules') + 1:]))
     if '--install' in sys.argv:
         return install()
     if '--uninstall' in sys.argv:
@@ -637,6 +704,7 @@ def main():
     os.makedirs(TMP, exist_ok=True)
     once = '--once' in sys.argv
     signed, can, checked, mine, asked = {}, [], 0, os.path.getmtime(os.path.abspath(__file__)), False
+    seen, taken = {}, 0
     mark = os.path.join(TMP, 'links-updated')
     log('started')
     while True:
@@ -672,6 +740,10 @@ def main():
             if got.get('judge') and not judging['on']:
                 judging['on'] = True
                 threading.Thread(target=judge, args=(got['judge'],), daemon=True).start()
+            send_fixes(seen)
+            if time.time() - taken > 600:
+                get_takeover()
+                taken = time.time()
         except Exception as x:
             log('problem: %s' % x)
         time.sleep(1 if once else EVERY)

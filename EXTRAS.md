@@ -4,7 +4,7 @@ Everything else a full Cortex can do. Paste a prompt into your main AI, and it s
 
 | Works with | Extras |
 | --- | --- |
-| **Any main AI** | [Connecting your other projects](CONNECT_A_PROJECT.md), the dashboard on your phone (just below), 1, 3, 5 to 11, 13, 14 |
+| **Any main AI** | [Connecting your other projects](CONNECT_A_PROJECT.md), the dashboard on your phone (just below), 1, 3, 5 to 11, 13 to 15 |
 | **Claude only** | 2 (Remote Control), 4 (iPhone widget), 12 (own app) |
 
 Prompts that touch files or install something need an AI on your computer: the **Code** tab of the Claude desktop app, Codex in the ChatGPT desktop app, or Antigravity.
@@ -129,3 +129,23 @@ You are my main AI from now on. In my Supabase project named cortex run select m
 ```
 Update my Cortex. Read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/UPDATE.md and follow it. Do everything you can yourself, and give me one click at a time for the rest.
 ```
+
+## 15. When your main AI is out of usage
+Your main AI reached its limit and something broke? Ask another AI on your team. It reads where things stand, makes a small fix, and writes down what was wrong, what it changed and how to undo it. When your main AI is back, it reads that first, checks the fix, and tells you: "the fix made sense", or "it left a bug, I solved that too".
+
+**Set it up once** (on the computer where your projects are):
+1. Paste the setup line for your computer again ([START_HERE.md, step 4](START_HERE.md#4-their-computer-one-line)). Your AI fills it in: "Give me the setup line for my computer again".
+2. Say **Y** when it asks if your other AIs should learn how to step in, and type the name of your main AI.
+
+**Then, when your main AI is out:**
+1. Open ChatGPT's **Codex** on that computer: the desktop app, or type `codex` in the terminal. Claude Code and Gemini (Antigravity) can step in the same way.
+2. Pick the folder of your project, and say it in normal words: "The game stopped working, fix this." It knows the rules by itself.
+3. Nothing to do afterwards. Your main AI sees the change in its next chat. To hear it at once, ask: "What did the other AIs change while you were away?"
+
+**From your phone, with ChatGPT:** a normal ChatGPT chat can't reach the files on your computer, so there is no need to make your projects there. Codex in the ChatGPT app can, once it is connected to your computer:
+1. On the computer, open the **ChatGPT desktop app** and go to **Settings**, then **Connections**.
+2. Under **Control this Mac** or **Control this PC**, click **Set up** and allow it. A QR code shows.
+3. Scan it with your phone. ChatGPT opens there. Use the same account, and confirm.
+4. From then on: open ChatGPT on the phone, tap **Codex** (older versions say **Remote**), pick your computer, pick the project folder, and say what is wrong.
+
+The computer has to be on, awake and online, with the ChatGPT app open. OpenAI changes these names now and then: [the newest steps](https://learn.chatgpt.com/docs/remote-connections). Checked on January 2, 2027, not tried by us on every plan.

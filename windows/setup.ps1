@@ -164,6 +164,10 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   if (Yes 'Should your AI team do its jobs on this computer? Yes, unless another computer already does that.') {
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'cortex-jobs.ps1') -Install | Out-Host; if ($LASTEXITCODE -ne 0) { $bad += 'the job runner' }
   } else { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'cortex-jobs.ps1') -Uninstall | Out-Host }
+  if (Yes 'Your main AI can run out of usage. Should your other AIs on this computer learn how to step in when you ask them to fix something, and write down what they changed? It adds a short text to their instructions.') {
+    $m = (Read-Host 'Which AI is your main one? Type its name (Claude, ChatGPT, Gemini or Grok), or just press Enter for Claude').Trim(); if ($m -notmatch '^[A-Za-z]{3,12}$') { $m = 'Claude' }
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'cortex-jobs.ps1') -Rules $m | Out-Host; if ($LASTEXITCODE -ne 0) { $bad += 'the stand-in text' }
+  }
   Write-Host ''
   if ($bad.Count) { Write-Host "Almost done, but this part did not start: $($bad -join ' and '). Take a screenshot of this window and send it to your AI chat. Pasting the same line again is safe." -ForegroundColor Yellow; return }
   if ($failed.Count) { Write-Host "Done, except for: $($failed -join ', '). Take a screenshot of this window and send it to your AI chat. Pasting the same line again tries them once more." -ForegroundColor Yellow; return }

@@ -12,7 +12,7 @@ Run select mc.ai_status(); (without database access: open the file ai-status.md 
 A starting split, not a law. If another AI keeps doing a job better, change this table.
 | Job | First pick | Backup |
 |---|---|---|
-| Plan, split the work, check, merge | Claude | none |
+| Plan, split the work, check, merge | Claude | ChatGPT, only while Claude is out of usage |
 | Anything inside an open program, like the Unreal Editor | Claude | none |
 | Small, clearly described code, file, sorting, checking and test-writing jobs | DeepSeek, every day | ChatGPT |
 | Bigger code and fix rounds. Keep each job small, limits run out in the middle of big ones | ChatGPT (Codex) | Claude |
@@ -54,6 +54,12 @@ The numbers of Claude, ChatGPT, Gemini and Grok come from the computer helper ev
 - Claude's own limit: before it is reached, save where you are and fill the line for the others.
 - Still stuck after 3 tries: report it as waiting on the owner and say so once.
 - Never buy credits, turn on auto top-up, use an API key or upgrade a plan to get past a limit without a clear yes.
+
+## When Claude is out of usage
+The owner can ask another AI, first ChatGPT, to fix something or go on with work. That AI is the stand-in.
+- Stand-in: first read select mc.take_over('KEY'); (on the computer: Cortex/takeover/KEY.md, or the file take-over/KEY.md in Cortex) and follow its rules: only what the owner asked, the smallest change, a copy of each file first, nothing deleted, and write down what was wrong, what you changed and how to undo it.
+- Claude, when it is back: mc.brief lists those changes under CHECK FIRST. Look at each one before other work on that project, never put an older copy over it, tell the owner in one line if it was fine or what you still had to solve, and run select mc.fix_checked(ID, 'good|fixed|undone', 'what you found');
+- The stand-in does not become the manager. Jobs in line go on as they are.
 
 ## Take the initiative
 No AI with room left should sit idle while a project can still get better, and the owner should never have to say "use the other AIs".

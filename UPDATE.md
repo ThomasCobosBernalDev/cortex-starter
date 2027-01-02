@@ -62,7 +62,17 @@ Check my Cortex for updates. On my Supabase project named cortex read kit_versio
 
 Turn it on only after a clear yes, and tell them how to switch it off.
 
+## Do my projects have to be told?
+No. Your projects read the rules and the latest state from your Cortex at the start of each task, so a change in the database reaches all of them by itself. A chat that is open right now sees it the next time it looks. The texts you pasted into your projects and settings stay as they are, unless a version below says to paste something again. None of them says that so far.
+
 ## What changed
+
+### 2027-01-02-5
+- **Another AI can step in when your main AI is out of usage.** You ask it in normal words. It reads where things stand, keeps a copy of each file it changes, and writes down what it did.
+- **Everyone is on the same page afterwards.** Your main AI sees those changes first when it is back, checks them, and tells you if the fix made sense or left a bug.
+- **From the phone too**, with Codex in the ChatGPT app: [steps](EXTRAS.md#15-when-your-main-ai-is-out-of-usage).
+- **Brain on the phone** uses the full width, with one row of buttons and a project list.
+- (the whole `setup.sql`, the dashboard, and the line for the computer: say **Y** to the new question about stepping in.)
 
 ### 2027-01-02-4
 A check of how everything works together, from a new setup to weeks of use.

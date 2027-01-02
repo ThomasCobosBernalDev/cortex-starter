@@ -68,6 +68,10 @@ Your AI may ask for your OK when it saves something. Say yes to what you asked f
 
 For each project you already use, paste one text into it: [Connect your other projects](../CONNECT_A_PROJECT.md). It brings in what the project knows, and teaches it to report and to share work with your other AIs.
 
+## When you run out of usage
+
+Ask another AI, like Claude or Gemini, on your computer to fix it or go on. It reads your Cortex, writes down what it changed, and ChatGPT checks it later. [One-time setup and the phone steps](../EXTRAS.md#15-when-your-main-ai-is-out-of-usage).
+
 ## Make every chat use it
 
 After the setup, ChatGPT gives you one more text, from [`AI_INSTRUCTIONS.md`](../AI_INSTRUCTIONS.md). Paste the short version into **Settings**, **Personalization**, **Custom instructions**. From then on every chat knows your projects.

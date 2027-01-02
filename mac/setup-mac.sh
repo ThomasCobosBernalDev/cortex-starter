@@ -100,6 +100,9 @@ CORTEX_NOTE="Project folder: ${PK:-none}" bash "$T/cortex-helper.sh" --install "
 # Jobs use files on this computer, so only one computer should take them.
 if yes 'Should your AI team do its jobs on this Mac? Yes, unless another computer already does that.'; then /usr/bin/python3 "$DIR/cortex-jobs.py" --install || exit 1
 else /usr/bin/python3 "$DIR/cortex-jobs.py" --uninstall; fi
+if yes 'Your main AI can run out of usage. Should your other AIs on this Mac learn how to step in when you ask them to fix something, and write down what they changed? It adds a short text to their instructions.'; then
+  printf 'Which AI is your main one? Type its name (Claude, ChatGPT, Gemini or Grok), or just press Return for Claude: '; read -r M < /dev/tty; /usr/bin/python3 "$DIR/cortex-jobs.py" --rules "${M:-Claude}"
+fi
 rm -rf "$T"
 [ -z "$MISS" ] || { echo "Done, except for:$MISS. Take a screenshot of this window and send it to your AI chat."; exit 0; }
 printf '\n\033[32mDone. You can close this window and go back to your AI chat.\033[0m\n'

@@ -15,6 +15,7 @@ Cortex is one dashboard and one memory behind all of them:
 - **You see everything in one place.** What is running, what is finished, and what waits for you.
 - **Your AIs remember.** Tell one AI something once, and the others can look it up.
 - **Nothing you pay for goes to waste.** See how much of each AI you have used and when it resets.
+- **Main AI out of usage?** Ask another one to fix it. Your main AI checks the change when it is back. [How](EXTRAS.md#15-when-your-main-ai-is-out-of-usage)
 - **Your AIs work as a team.** Your main AI plans and hands out jobs. The others do them, even while your main one is at its limit. An AI with nothing to do gets new jobs by itself.
 - **Your computer is on it too.** How busy it is, which apps work the hardest, and whether it is on, from your phone.
 
@@ -229,6 +230,8 @@ Open the dashboard and tap **Set up** in the bar at the bottom. Pick your main A
 | `select mc.note('key','id','Title','one or two lines');` | Save a lasting fact about a project |
 | `select mc.board_put('{"project":"key","title":"...","sections":[...]}'::jsonb);` | Put a custom stats board on a project |
 | `select mc.save_link('{"url":"https://...","project":"key"}');` | Keep a link. Your computer opens it, one of your AIs reads it and saves what matters |
+| `select mc.take_over('key');` | The rules and the latest state, for an AI that steps in while your main one is out of usage |
+| `select mc.fix_checked(3, 'good', 'what you found');` | Your main AI checked a change a stand-in made: `good`, `fixed` or `undone` |
 | `select mc.autoplan_set('key', true, 'what is off limits');` | Let Cortex plan jobs for idle AIs on this project, or stop it with `false` |
 | `select mc.job_person('key','G-12','what you have to do');` | A job only you can solve shows up under Needs you |
 | `select mc.vault_put('{"path":"folder/name.md","content":"..."}'::jsonb);` | Save shared memory |
@@ -267,6 +270,7 @@ ChatGPT Free and Go: OpenAI's pricing page lists Codex in the desktop app only, 
 - `setup.sql`: the database setup. Safe to run again; it never deletes data.
 - `supabase/functions/`: the AI plugins and phone capture add-ons.
 - `widget/`: the iPhone widget for the Claude app.
+- `rules/stand-in.md`: what the other AIs on your computer read when you ask them to step in.
 - `windows/`: the AI team kit, job line and computer helper for Windows.
 - `mac/` and `helper/cortex-helper.sh`: the same for a Mac.
 - `links/`: what opens saved links and videos.
