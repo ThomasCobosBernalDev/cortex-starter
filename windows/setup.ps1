@@ -7,7 +7,7 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   function Say([string]$m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan }
   function Yes([string]$m) { return ((Read-Host "$m  Type Y for yes or N for no, then press Enter") -match '^\s*y') }
   function Find([string]$n) {
-    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:APPDATA\npm;$env:USERPROFILE\.local\bin;$env:USERPROFILE\.grok\bin"
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:APPDATA\npm;$env:USERPROFILE\.local\bin;$env:USERPROFILE\.grok\bin;$env:LOCALAPPDATA\agy\bin"
     $f = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $_.Source -match '\.(exe|cmd)$' } | Select-Object -First 1
     if ($f) { return $f.Source }
   }
@@ -16,7 +16,7 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
   Write-Host 'CORTEX SETUP. This takes about 10 minutes. Keep this window open.' -ForegroundColor Green
 
-  Say '1 of 5. Getting the Cortex files'
+  Say '1 of 6. Getting the Cortex files'
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
   $zip = Join-Path $env:TEMP 'cortex-starter.zip'; $new = Join-Path $env:TEMP ('cortex-' + [guid]::NewGuid().ToString('N'))
   $old = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'
@@ -35,9 +35,10 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   Copy-Item -Path (Join-Path $new 'cortex-starter-main\*') -Destination $kit -Recurse -Force
   foreach ($f in 'ask-ai.ps1', 'cortex-helper.ps1', 'cortex-jobs.ps1') { Copy-Item -LiteralPath (Join-Path $kit "windows\$f") -Destination (Join-Path $dir $f) -Force; Unblock-File -LiteralPath (Join-Path $dir $f) }
   Write-Host "Saved in $dir"
+  Copy-Item -LiteralPath (Join-Path $kit 'links\cortex-links.py') -Destination (Join-Path $dir 'cortex-links.py') -Force; Unblock-File -LiteralPath (Join-Path $dir 'cortex-links.py')
   foreach ($f in $kept) { Write-Host "You had changed this script, so your copy is kept: $f" }
 
-  Say '2 of 5. Programs for your AI team'
+  Say '2 of 6. Programs for your AI team'
   $wanted = @{}; $failed = @()
   if (-not (Find 'npm')) {
     if (Yes 'Install Node.js? The other AIs need it. It is free.') {
@@ -66,7 +67,7 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
   foreach ($p in @(@('opencode', 'OpenCode (DeepSeek)'), @('codex', 'Codex (ChatGPT)'), @('claude', 'Claude Code'), @('agy', 'Antigravity CLI (Gemini)'), @('grok', 'Grok Build'))) { if ($wanted[$p[0]] -and -not (Find $p[0])) { $failed += $p[1] } }
   if ($failed.Count) { Write-Host "Not installed: $($failed -join ', '). The rest goes on." -ForegroundColor Yellow }
 
-  Say '3 of 5. Signing in. Your browser opens, and you sign in there as usual'
+  Say '3 of 6. Signing in. Your browser opens, and you sign in there as usual'
   $x = Find 'codex'
   if ($x -and -not (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.codex\auth.json')) -and (Yes 'Sign in to ChatGPT now? Choose "Sign in with ChatGPT", never an API key.')) { & $x login | Out-Host }
   $x = Find 'claude'
@@ -105,7 +106,22 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
     Add-Content -LiteralPath $seen -Value 'grok' -Encoding ASCII
   }
 
-  Say '4 of 5. Your project folder'
+  Say '4 of 6. Saved links and videos'
+  function FindPython {
+    $c1 = @(Get-ChildItem -Path "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe", "$env:ProgramFiles\Python3*\python.exe" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+    $c1 += @(Get-Command 'python' -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*WindowsApps*' } | ForEach-Object { $_.Source })
+    foreach ($q in $c1) { $v = & $q -c 'import sys; print(sys.version_info[0] * 100 + sys.version_info[1])' 2>$null; if ("$v" -match '^\d+$' -and [int]"$v" -ge 311 -and [int]"$v" -le 313) { return $q } }
+  }
+  $linkPy = Join-Path $dir 'links\env\Scripts\python.exe'; $linkRun = Join-Path $dir 'cortex-links.py'; $ready = $false; $ErrorActionPreference = 'Continue'
+  if (Test-Path -LiteralPath $linkPy) { & $linkPy -I $linkRun --ready 2>&1 | Out-Null; $ready = ($LASTEXITCODE -eq 0) }
+  if (-not $ready -and (Yes 'Let Cortex read the links and videos you save, right away? It installs Python and three free programs (about 600 MB).')) {
+    $py = FindPython
+    if (-not $py -and (Find 'winget')) { & (Find 'winget') install --id Python.Python.3.13 -e --scope user --accept-source-agreements --accept-package-agreements | Out-Host; $null = Find 'python'; $py = FindPython }
+    if ($py) { & $py $linkRun --setup 2>&1 | Out-Host; if ($LASTEXITCODE -ne 0) { $failed += 'reading saved links' } } else { $failed += 'Python (for saved links)' }
+  }
+  $ErrorActionPreference = 'Stop'
+
+  Say '5 of 6. Your project folder'
   Write-Host 'Drag the folder of the project you work on into this window and press Enter. To skip, just press Enter.'
   $folder = (Read-Host 'Folder').Trim().Trim('"', "'").TrimEnd('\'); $pk = ''
   if ($folder -and (Test-Path -LiteralPath $folder -PathType Container)) {
@@ -115,7 +131,7 @@ function Start-CortexSetup([string]$Url, [string]$Key) {
     $map[$folder] = $pk; [IO.File]::WriteAllText($mf, ($map | ConvertTo-Json), (New-Object System.Text.UTF8Encoding($false)))
   } elseif ($folder) { Write-Host 'That folder was not found, so it was skipped. Your AI can add it later.'; $folder = '' }
 
-  Say '5 of 5. Pairing with your Cortex'
+  Say '6 of 6. Pairing with your Cortex'
   # Each computer has its own id, so two computers don't overwrite each other. One that was set up before this keeps 'pc'.
   $token = ''; $id = (([string]$env:COMPUTERNAME).ToLower() -replace '[^a-z0-9]+', '-').Trim('-'); if (-not $id) { $id = 'pc' }
   if (Test-Path -LiteralPath $cfg) { $c = Get-Content -LiteralPath $cfg -Raw | ConvertFrom-Json; if ($c.url -eq $Url) { $token = [string]$c.token; if ($c.id) { $id = [string]$c.id } else { $id = 'pc' } } }

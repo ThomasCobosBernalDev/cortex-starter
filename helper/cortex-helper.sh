@@ -1,6 +1,7 @@
 #!/bin/bash
-# Cortex computer helper for a Mac: sends CPU, memory, storage and battery to your own database every 2 minutes.
-# It runs no AI and costs nothing. Your AI gives you one line to paste into Terminal, and that line sets it up.
+# Cortex computer helper for a Mac: sends CPU, memory, storage and battery to your own database every 2 minutes,
+# and how much of Claude, ChatGPT, Gemini and Grok is used every 15 minutes (cortex-usage.py). Reading usage runs no AI and costs nothing.
+# mac/setup-mac.sh sets it up together with the job runner. Your AI gives you that line to paste into Terminal.
 #   Turn it on:       bash cortex-helper.sh --install https://YOURID.supabase.co PUBLISHABLE_KEY
 #   See what it sends: bash cortex-helper.sh --print
 #   Turn it off:      bash ~/Cortex/cortex-helper.sh --uninstall
@@ -32,7 +33,8 @@ if [ "$1" = "--install" ]; then
   ( umask 077; printf "URL='%s'\nKEY='%s'\nTOKEN='%s'\nID='%s'\n" "$URL" "$KEY" "$TOKEN" "$ID" > "$CONF" )
   [ "$0" -ef "$ME" ] || cp "$0" "$ME"
   CODE=$(printf '%s' "$TOKEN" | shasum -a 256 | cut -d' ' -f1)
-  printf 'Cortex pairing code: %s\nComputer: %s' "$CODE" "$(clean "$(scutil --get ComputerName 2>/dev/null || hostname)")" | pbcopy
+  printf 'Cortex pairing code: %s\nComputer: %s' "$CODE" "$(clean "$(scutil --get ComputerName 2>/dev/null || hostname)")${CORTEX_NOTE:+
+$CORTEX_NOTE}" | pbcopy
   echo 'Go back to your AI chat, press Command + V, and send it. It is already copied.'
   echo 'This window goes on by itself when it has answered.'
   OK=''; END=$(( $(date +%s) + 1800 ))
@@ -75,5 +77,10 @@ BATT=$(clean "$(pmset -g batt 2>/dev/null | grep -Eo '[0-9]+%; [a-z ]+' | head -
 UP=$(clean "$(uptime | sed -E 's/.*up ([^,]+),.*/\1/')")
 TOP=$(ps -Aceo pcpu,comm -r | sed 1d | head -5 | awk '{c=$1;$1="";gsub(/^ /,"");gsub(/["\\]/,"");printf "%s{\"name\":\"%s\",\"cpu\":%s}", (NR>1?",":""), substr($0,1,40), c}')
 P="{\"id\":\"${ID:-my-mac}\",\"name\":\"$NAME\",\"model\":\"$MODEL\",\"cpu\":$CPU,\"mem_used_gb\":$MEMU,\"mem_total_gb\":$MEMT,\"mem_pct\":$MEMP,\"disk_total_gb\":${DT:-0},\"disk_free_gb\":${DF:-0},\"disk_pct\":${DP:-0},\"battery\":\"$BATT\",\"uptime\":\"$UP\",\"thermal\":\"nominal\",\"top\":[$TOP]}"
+# ---- how much of each AI plan is used, every 15 minutes ----
+if [ -f "$DIR/cortex-usage.py" ] && { [ "$1" = "--print" ] || [ -z "$(find "$DIR/usage-read.txt" -mmin -14 2>/dev/null)" ]; }; then
+  date > "$DIR/usage-read.txt"; U=$(/usr/bin/python3 "$DIR/cortex-usage.py" 2>/dev/null)
+  case "$U" in '{"usage":'*) P="${P%\}},${U#\{}";; esac
+fi
 if [ "$1" = "--print" ]; then echo "$P"; exit 0; fi
 printf '{"token":"%s","p":%s}' "$TOKEN" "$P" | post cortex_ping > "$DIR/last.txt" 2>&1

@@ -1,0 +1,41 @@
+; The lock for DeepSeek jobs. Everything is refused unless listed here.
+; Parameters: JOB = job folder, STATE = that job's own OpenCode state folder, CONF = read-only config folder, BIN = ~/.opencode/bin,
+; PORT = "localhost:NNNN", the one port OpenCode uses to talk to itself
+(version 1)
+(deny default)
+(import "system.sb")
+(allow process-fork)
+(allow process-exec
+  (subpath "/bin") (subpath "/usr/bin") (subpath "/usr/sbin") (subpath "/sbin") (subpath "/usr/libexec")
+  (subpath "/Library/Developer/CommandLineTools") (subpath "/opt/homebrew") (subpath (param "BIN")))
+(allow signal (target same-sandbox))
+(allow process-info* (target same-sandbox))
+(allow sysctl-read)
+(allow pseudo-tty)
+(allow file-ioctl (regex #"^/dev/tty"))
+; system files, read only
+(allow file-read*
+  (literal "/") (subpath "/bin") (subpath "/sbin") (subpath "/usr") (subpath "/System") (subpath "/Library/Developer/CommandLineTools")
+  (subpath "/opt/homebrew") (subpath "/private/etc") (subpath "/private/var/db/timezone") (subpath "/private/var/select")
+  (subpath "/Library/Apple") (subpath "/dev") (literal "/private/var/run/resolv.conf")
+  (subpath (param "BIN")) (subpath (param "CONF")))
+; the names of the parent folders only, not what is in them
+(allow file-read-metadata
+  (literal "/etc") (literal "/tmp") (literal "/var") (literal "/private") (literal "/private/tmp") (literal "/private/var") (literal "/opt") (literal "/Library")
+  (path-ancestors (param "JOB")) (path-ancestors (param "STATE")) (path-ancestors (param "CONF")) (path-ancestors (param "BIN")))
+; the only two places it can write
+(allow file-read* file-write* (subpath (param "JOB")) (subpath (param "STATE")))
+(allow file-write* (literal "/dev/null") (literal "/dev/zero") (regex #"^/dev/tty") (literal "/dev/ptmx"))
+; internet: web pages (port 443) only. On this Mac: DNS and OpenCode's own port, nothing else.
+(allow network-outbound (remote tcp "*:443"))
+(deny network-outbound (remote ip "localhost:*"))
+(allow network-outbound (remote tcp (param "PORT")))
+(allow network-bind network-inbound (local tcp (param "PORT")))
+(allow network-outbound (literal "/private/var/run/mDNSResponder") (subpath (param "STATE")))
+(allow network-bind network-inbound (subpath (param "STATE")))
+(allow system-socket)
+(allow mach-lookup (global-name "com.apple.trustd.agent") (global-name "com.apple.trustd") (global-name "com.apple.SystemConfiguration.configd")
+  (global-name "com.apple.SystemConfiguration.DNSConfiguration") (global-name "com.apple.dnssd.service"))
+; never control other apps
+(deny process-exec (literal "/usr/bin/osascript") (literal "/usr/bin/open") (literal "/usr/bin/automator") (literal "/usr/bin/shortcuts") (literal "/usr/bin/security"))
+(deny appleevent-send)

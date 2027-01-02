@@ -15,7 +15,7 @@ Cortex is one dashboard and one memory behind all of them:
 - **You see everything in one place.** What is running, what is finished, and what waits for you.
 - **Your AIs remember.** Tell one AI something once, and the others can look it up.
 - **Nothing you pay for goes to waste.** See how much of each AI you have used and when it resets.
-- **Your AIs work as a team.** Your main AI plans and hands out jobs. The others do them, even while your main one is at its limit.
+- **Your AIs work as a team.** Your main AI plans and hands out jobs. The others do them, even while your main one is at its limit. An AI with nothing to do gets new jobs by itself.
 - **Your computer is on it too.** How busy it is, which apps work the hardest, and whether it is on, from your phone.
 
 You don't need to know how to code. You paste two texts, and your AI sets it up with you, one click at a time.
@@ -99,8 +99,9 @@ Connect them too. You paste one text into each project. It brings what the proje
 | | Claude | ChatGPT | Gemini | Grok |
 | --- | --- | --- | --- | --- |
 | Can be your main AI | Yes | Yes | Yes | Yes |
-| Takes jobs in the background (Windows) | Yes | Yes | Answers in text only | Answers in text only |
-| Usage is read by itself (on Windows) | Yes | Yes | You tell it the number | You tell it the number |
+| Takes jobs in the background on a Mac | Yes | Yes | Yes | Yes |
+| Takes jobs in the background on Windows | Yes | Yes | Answers in text only | Answers in text only |
+| Usage is read by itself | Yes | Yes | Yes | Yes |
 | Your Cortex on the phone | Claude app, web page, iPhone widget | Web page on the Home Screen | Web page on the Home Screen | Web page on the Home Screen |
 | Strong at | Planning, long work, working inside your programs | Code, pictures, scheduled tasks | Gmail, Calendar, long files and videos | Live news and X |
 
@@ -158,7 +159,7 @@ Open a project and its map shows every step, where it branches, what is running 
 
 ### Every job, and every link you want your AIs to see
 
-**Jobs** shows what each AI was asked, its answer and where the files are. A job that stops early goes on by itself: once more with the same AI, then with the backup. **Saved** keeps links and videos. Your main AI reads them in your next chat and sorts them by project.
+**Jobs** shows what each AI was asked, its answer and where the files are. When a job stops early, your main AI looks at it by itself and sends it back, or gives it to another AI. **Saved** keeps links and videos. One of your AIs reads them within minutes, with the transcript, still pictures and comments where a site allows it, and sorts them by project.
 
 | | |
 |---|---|
@@ -188,13 +189,13 @@ The [widget steps are here](EXTRAS.md#4-the-cortex-widget-on-your-iphone).
 
 **Do I have to use it from a computer?** The setup is easiest on one. After that the phone is enough.
 
-**Does it work on a Mac?** The dashboard and the memory work everywhere. The background job line is for Windows only for now. A Mac shows its processor, memory and storage on your Cortex with the [Mac helper](helper/cortex-helper.sh): your AI gives you one line for it.
+**Does it work on a Mac?** The dashboard and the memory work everywhere. So does the AI team in the background. Your AI gives you one line to paste, for a Mac or for Windows.
 
 **What if I stop using an AI?** Your memory stays. Say "make ChatGPT my main AI" and go on there.
 
 **My plan doesn't show a button from the guide.** Plans and menus change often. Send your AI a screenshot, or start with another AI you have.
 
-**How new is this?** New. The database and the dashboard are tested. The Windows scripts were only tested with stand-in programs, and not every AI plan was tried. If something breaks, tell your AI what you see, or open an [issue](https://github.com/ThomasCobosBernalDev/cortex-starter/issues).
+**How new is this?** New. The database and the dashboard are tested. The Windows scripts run on a real laptop, but their newest parts were only tested with stand-in programs, and not every AI plan was tried. If something breaks, tell your AI what you see, or open an [issue](https://github.com/ThomasCobosBernalDev/cortex-starter/issues).
 
 ---
 
@@ -209,7 +210,7 @@ Open the dashboard and tap **Set up** in the bar at the bottom. Pick your main A
 3. **Connect Supabase to your AI** (see your guide in [`start/`](start)).
 4. **Connect the dashboard.** In Claude: open the [shared page](https://claude.ai/artifact/Ej1x8dGjrTx34Y5cWhbAwe), tap **Make your own**, then **Find my projects**. Anywhere else: open the web page with your own connect link and pair it.
 5. **Tell your AIs to report** with the text in [`AI_INSTRUCTIONS.md`](AI_INSTRUCTIONS.md), say who the manager is: `select mc.main_set('chatgpt');`, and set your time zone and name: `select mc.settings('{"timezone":"America/Chicago","owner_name":"Dana"}');`
-6. **Windows: add the AI team and your computer.** Your AI gives you one line for PowerShell. It runs [`windows/setup.ps1`](windows/setup.ps1), which asks before each install.
+6. **Add the AI team and your computer.** Your AI gives you one line for PowerShell or the Mac Terminal. It runs [`windows/setup.ps1`](windows/setup.ps1) or [`mac/setup-mac.sh`](mac/setup-mac.sh), which ask before each install.
 7. **Optional: AI plugins and phone capture**, two small Supabase functions: [`cortex-mcp`](supabase/functions/cortex-mcp/index.ts) and [`cortex-capture`](supabase/functions/cortex-capture/index.ts).
 
 ## The doors into your database
@@ -227,7 +228,8 @@ Open the dashboard and tap **Set up** in the bar at the bottom. Pick your main A
 | `select mc.report('{"project":"key","node":"step","state":"running","detail":"..."}'::jsonb);` | Report a step: `running`, `waiting`, `done`, `error` or `scheduled` |
 | `select mc.note('key','id','Title','one or two lines');` | Save a lasting fact about a project |
 | `select mc.board_put('{"project":"key","title":"...","sections":[...]}'::jsonb);` | Put a custom stats board on a project |
-| `select mc.save_link('{"url":"https://...","project":"key"}');` | Keep a link. Your main AI reads it and saves what matters with `mc.saved_read` |
+| `select mc.save_link('{"url":"https://...","project":"key"}');` | Keep a link. Your computer opens it, one of your AIs reads it and saves what matters |
+| `select mc.autoplan_set('key', true, 'what is off limits');` | Let Cortex plan jobs for idle AIs on this project, or stop it with `false` |
 | `select mc.job_person('key','G-12','what you have to do');` | A job only you can solve shows up under Needs you |
 | `select mc.vault_put('{"path":"folder/name.md","content":"..."}'::jsonb);` | Save shared memory |
 | `select * from mc.vault_search('words', true);` | Search shared memory |
@@ -241,8 +243,11 @@ Open the dashboard and tap **Set up** in the bar at the bottom. Pick your main A
 Your main AI is the manager and hands small jobs to the others, so a small plan lasts longer.
 
 - `windows/ask-ai.ps1` starts one job for ChatGPT (Codex), Claude (Claude Code), Gemini (Antigravity CLI), Grok or DeepSeek (through OpenCode, free). Each job gets its own folder and copies of only the files you name. Files that look private are refused, and every job must say what is off limits.
-- Codex runs in its own sandbox. DeepSeek gets file tools only: no commands, no web, nothing outside the job folder. Claude gets the same, without your connectors. Gemini and Grok can read and answer but not change files. Google's terms allow starting its own terminal program from another tool. On personal accounts Google may use what you type to improve its products unless you turn that off in the settings, so send Gemini nothing private.
-- Claude's and ChatGPT's usage is read every 15 minutes by the Windows helper, without running any AI. Other AIs are counted per job or typed in.
+- Codex runs in its own sandbox. DeepSeek gets file tools only: no commands, no web, nothing outside the job folder. Claude gets the same, without your connectors. On Windows, Gemini and Grok can read and answer but not change files. On a Mac they work in their own sandbox, kept to the job folder. Google's terms allow starting its own terminal program from another tool. On personal accounts Google may use what you type to improve its products unless you turn that off in the settings, so send Gemini nothing private.
+- The usage of Claude, ChatGPT, Gemini and Grok is read every 15 minutes by the computer helper, without running any AI.
+- A job that stops early is looked at 15 minutes later: the computer asks your main AI, which has no tools for this and can only answer. It sends the job back with clearer instructions, gives it to another AI, closes it, or tells you what only you can do. Two tries at most.
+- An AI that has room and nothing to do for 10 minutes gets one to three new jobs, planned the same way from the project's notes and file names, on projects set to HIGH. At most 10 plans a day, and it pauses while 8 finished ones are unchecked. These jobs only read copies and never change your project.
+- `links/cortex-links.py` opens a saved link on your computer, without any AI and without your accounts: page text, transcript, stills, description and comments where the site allows it. What it could not get is named.
 - `select mc.ai_status();` says who has room and the pace: who to push so nothing is left at the reset, who to save, and when your main AI itself should hold back. `select mc.ai_set('{"ai":"grok","on":true,"plan":"trial"}');` adds an AI. `select mc.priority_set('my-game','high');` sets which project goes first.
 - The rules every AI follows are saved in your vault as `ai-team.md` ([copy here](windows/ai-team.md)).
 
@@ -263,11 +268,12 @@ ChatGPT Free and Go: OpenAI's pricing page lists Codex in the desktop app only, 
 - `supabase/functions/`: the AI plugins and phone capture add-ons.
 - `widget/`: the iPhone widget for the Claude app.
 - `windows/`: the AI team kit, job line and computer helper for Windows.
-- `helper/cortex-helper.sh`: the computer helper for a Mac.
+- `mac/` and `helper/cortex-helper.sh`: the same for a Mac.
+- `links/`: what opens saved links and videos.
 
 ## Start over
 
-In the Supabase SQL Editor run `drop schema mc cascade; drop function if exists public.cortex_ping(text, jsonb), public.cortex_mcp(text, text, jsonb), public.cortex_capture(text, text, text), public.cortex_jobs(text, text, jsonb), public.cortex_page(text, text);` then run `setup.sql` again. To remove the Mac helper: `bash ~/Cortex/cortex-helper.sh --uninstall` (set up before January 2027: `launchctl unload ~/Library/LaunchAgents/com.cortex.helper.plist; rm ~/Library/LaunchAgents/com.cortex.helper.plist`). To remove the Windows job runner and helper, paste both lines into PowerShell: `powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Cortex\cortex-jobs.ps1" -Uninstall` and `powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Cortex\cortex-helper.ps1" -Uninstall`.
+In the Supabase SQL Editor run `drop schema mc cascade; drop function if exists public.cortex_ping(text, jsonb), public.cortex_mcp(text, text, jsonb), public.cortex_capture(text, text, text), public.cortex_jobs(text, text, jsonb), public.cortex_page(text, text);` then run `setup.sql` again. To remove the Mac job runner and helper: `python3 ~/Cortex/cortex-jobs.py --uninstall` and `bash ~/Cortex/cortex-helper.sh --uninstall` (set up before January 2027: `launchctl unload ~/Library/LaunchAgents/com.cortex.helper.plist; rm ~/Library/LaunchAgents/com.cortex.helper.plist`). To remove the Windows job runner and helper, paste both lines into PowerShell: `powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Cortex\cortex-jobs.ps1" -Uninstall` and `powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Cortex\cortex-helper.ps1" -Uninstall`.
 
 ## License
 

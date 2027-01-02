@@ -29,6 +29,7 @@ The newest version is in https://raw.githubusercontent.com/ThomasCobosBernalDev/
 - **Then, in every case:** run each file in `updates/` that is newer than their `kit_version`, oldest first (with no version, all of them). They are small, so run them yourself. They don't overwrite rules the owner changed. Now, in this order:
   1. https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/updates/2027-01-02.sql
   2. https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/updates/2027-01-02-2.sql (if they just ran the whole `setup.sql`, they already have this one)
+  3. https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/updates/2027-01-02-3.sql (the same: the whole `setup.sql` has it). It is long. If you can't send it in one go, have them paste the whole `setup.sql` as above, which also keeps their data.
 - Check: the query from step 1 shows the newest version and `true`, and `select mc.brief();` answers.
 
 ### 3. The dashboard
@@ -43,8 +44,8 @@ The newest version is in https://raw.githubusercontent.com/ThomasCobosBernalDev/
 
 If you have no tools to publish artifacts, or can't download the files: they open https://claude.ai/artifact/Ej1x8dGjrTx34Y5cWhbAwe , click **Make your own** (or **Duplicate**), allow Supabase, and use the new copy from then on. Help them rename it to **Cortex** from the menu next to its name, and keep the old one until the new one shows their data.
 
-### 4. The computer (Windows)
-Needed when the computer was set up before January 2, 2027, or when a change below says so. Give them the line from START_HERE.md, step 4, with their project's address and **publishable** key filled in. They paste it in PowerShell. Pasting it again is safe: it keeps the pairing when it can, and scripts that were changed are saved in `Cortex\my-changes`. Look there afterwards and put back only what the new version doesn't already fix.
+### 4. The computer
+Needed when a change below says so, and for 2027-01-02-3 on every computer. Give them the line from START_HERE.md, step 4, for Windows or for a Mac, with their project's address and **publishable** key filled in. They paste it in PowerShell, or in Terminal on a Mac. Pasting it again is safe: it keeps the pairing when it can, and scripts that were changed are saved in `Cortex\my-changes`. Look there afterwards and put back only what the new version doesn't already fix.
 
 ### 5. The instructions in their projects
 Give them this line to add to the instructions of their Cortex project, if it isn't there yet:
@@ -65,6 +66,16 @@ Check my Cortex for updates. Compare kit_version in mc.config on my Supabase pro
 Turn it on only after a clear yes, and tell them how to switch it off.
 
 ## What changed
+
+### 2027-01-02-3
+- **Gemini and Grok usage is read by itself**, like Claude and ChatGPT, every 15 minutes.
+- **Your main AI looks at unfinished jobs by itself**, also when you have no chat open. It sends them back, gives them to another AI or closes them.
+- **Idle AIs get jobs by themselves** for the projects you set to HIGH. Switch it off with `select mc.autoplan_all(false);`
+- **Saved links are read right away:** page text, transcript, still pictures, description and comments, where the site allows it.
+- **The Mac has it all too:** the AI team, the job line, usage and saved links.
+- **Brain:** three buttons, Clean, Balanced and Full, choose how much it shows.
+- **Jobs page:** pictures and files each AI made, and which jobs Cortex planned itself.
+- (`updates/2027-01-02-3.sql`, the dashboard, and the line for the computer once more.)
 
 ### 2027-01-02-2
 - **Jobs page:** every job the other AIs did, with its number, the AI, a plain name, the full answer and where the files are.

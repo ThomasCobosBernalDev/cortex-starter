@@ -1,5 +1,7 @@
 # Cortex job runner for Windows: takes jobs from the job line in your own database and starts the other AIs on them,
 # one job per AI at a time. It uses no AI itself, so it goes on while your main AI is at its limit or closed.
+# It also asks your main AI the small questions of Cortex: what to do with a job that stopped early, and what an idle AI can do next.
+# An AI that should get no jobs here: put its name on a line in Cortex\ai-off.txt (chatgpt, claude, gemini, grok, deepseek).
 # A job that hits a 5-hour limit goes on by itself after the reset. Set up cortex-helper.ps1 first (same address and token).
 # Turn it on:   powershell -ExecutionPolicy Bypass -File cortex-jobs.ps1 -Install
 # Turn it off:  powershell -ExecutionPolicy Bypass -File cortex-jobs.ps1 -Uninstall
@@ -80,22 +82,89 @@ function File-Problem([string[]]$list) {
     if (-not $in) { return "this file is not in a folder listed in projects.json: $f" }
   }
 }
+$private = '(^\.env|\.env$|passcode|password|passwd|secret|credential|token|\.pem$|\.p12$|\.key$|\.pfx$|\.kdbx$|id_rsa|id_ed25519|auth\.json|cookies|wallet)'
+# For the planner: names of the newest text files of one project, and the start of its plan files.
+function Project-Files([string]$key) {
+  $found = New-Object Collections.ArrayList; $seen = 0; $mf = Join-Path $dir 'projects.json'; $end = (Get-Date).AddSeconds(20)
+  $skip = '^(\..*|node_modules|__pycache__|venv|env|build|dist|bin|obj|Binaries|Intermediate|DerivedDataCache|Saved|Library|Pods|target|vendor)$'
+  $ext = '\.(txt|md|csv|json|ini|cfg|xml|html|css|js|ts|tsx|jsx|py|ps1|bat|sh|c|cc|cpp|h|hpp|cs|usf|ush|lua|java|kt|swift|go|rs|rb|php|sql|ya?ml|toml|gd|tex)$'
+  if (Test-Path -LiteralPath $mf) {
+    foreach ($m in (Get-Content -LiteralPath $mf -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties) {
+      if ([string]$m.Value -ne $key -or -not (Test-Path -LiteralPath $m.Name)) { continue }
+      $todo = New-Object Collections.Queue; $todo.Enqueue((Get-Item -LiteralPath $m.Name -Force))
+      while ($todo.Count -and $seen -lt 30000 -and (Get-Date) -lt $end) {
+        foreach ($i in @(Get-ChildItem -LiteralPath $todo.Dequeue().FullName -Force -ErrorAction SilentlyContinue)) {
+          $seen++; if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+          if ($i.PSIsContainer) { if ($i.Name -notmatch $skip) { $todo.Enqueue($i) } }
+          elseif ($i.Name -match $ext -and $i.Name -notmatch $private -and $i.Name -notlike '.*' -and $i.Length -lt 5MB) { [void]$found.Add($i) }
+        }
+      }
+    }
+  }
+  if (-not $found.Count) { return '(no folder of this project is known on this computer, so give no files)' }
+  $new = @($found | Sort-Object LastWriteTime -Descending)
+  $text = (@($new | Select-Object -First 200 | ForEach-Object { "$($_.FullName) ($([math]::Ceiling($_.Length / 1KB)) KB, changed $($_.LastWriteTime.ToString('yyyy-MM-dd')))" }) -join "`n")
+  foreach ($f in @($new | Where-Object { $_.Name -match '(start.?here|handoff|readme|todo|claude|agents|plan|roadmap).*\.(md|txt)$' } | Select-Object -First 3)) {
+    $t = ''; try { $t = [IO.File]::ReadAllText($f.FullName) } catch { continue }
+    if ($t.Length -gt 3000) { $t = $t.Substring(0, 3000) }; $text += "`n`n--- start of $($f.FullName) ---`n$t"
+  }
+  return $text
+}
+# A copy of a picture of at most 640 px, as base64, or nothing.
+function Small-Jpg([string]$path) {
+  Add-Type -AssemblyName System.Drawing
+  $img = [Drawing.Image]::FromFile($path)
+  try {
+    $k = [math]::Min(1.0, 640 / [math]::Max($img.Width, $img.Height)); $w = [math]::Max(1, [int]($img.Width * $k)); $h = [math]::Max(1, [int]($img.Height * $k))
+    $bmp = New-Object Drawing.Bitmap $w, $h; $g = [Drawing.Graphics]::FromImage($bmp); $g.Clear([Drawing.Color]::White); $g.InterpolationMode = 'HighQualityBicubic'; $g.DrawImage($img, 0, 0, $w, $h); $g.Dispose()
+    $codec = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+    $q = New-Object Drawing.Imaging.EncoderParameters 1; $q.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), ([long]65)
+    $ms = New-Object IO.MemoryStream; $bmp.Save($ms, $codec, $q); $bmp.Dispose()
+    if ($ms.Length -lt 110000) { return [Convert]::ToBase64String($ms.ToArray()) }
+  } finally { $img.Dispose() }
+}
+# Shows Cortex what a finished job made: the list of files and up to 8 small pictures. One try, a problem here never touches the job.
+function Send-Made($j, [string]$answer) {
+  try {
+    $root = Join-Path $dir "AI Jobs/$($j.project)/$($j.job)"; $out = Join-Path $root 'out'; $pics = @()
+    $files = @(Get-ChildItem -LiteralPath $out -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $j.at } | Sort-Object LastWriteTime -Descending | Select-Object -First 60)
+    $show = @($files | Where-Object { $_.Name -match '\.(png|jpe?g|bmp|gif)$' } | ForEach-Object { $_.FullName })
+    if ($j.job -like 'SAVE-*' -and $answer -match '(?is)KEY FRAMES:(.{0,3000})') { $show = @([regex]::Matches($Matches[1], '\b\d+m\d\ds\.jpg\b') | ForEach-Object { Join-Path $root "input/frames/$($_.Value)" } | Select-Object -Unique) }
+    foreach ($f in $show) { if ($pics.Count -ge 8) { break }; if (-not (Test-Path -LiteralPath $f)) { continue }; $b = $null; try { $b = Small-Jpg $f } catch { }; if ($b) { $pics += @{ name = [IO.Path]::GetFileName($f); jpg = $b } } }
+    $null = Ask-Cortex 'made' @{ id = [long]$j.id; made = @($files | ForEach-Object { @{ name = 'out/' + $_.FullName.Substring($out.Length + 1).Replace('\', '/'); size = $_.Length } }); pics = @($pics) }
+  } catch { Log "$($j.name): the list of files was not sent" }
+}
+# Saved links need the free programs that setup.ps1 puts in Cortex\links.
+$linkPy = Join-Path $dir 'links/env/Scripts/python.exe'; if ($env:OS -ne 'Windows_NT') { $linkPy = Join-Path $dir 'links/env/bin/python' }
+$linkRun = Join-Path $dir 'cortex-links.py'; $can = @('made'); $canAt = [datetime]::MinValue
+function Look-Links {
+  if (-not (Test-Path -LiteralPath $linkPy) -or -not (Test-Path -LiteralPath $linkRun)) { return @('made') }
+  & $linkPy -I $linkRun --ready 2>$null | Out-Null; if ($LASTEXITCODE -ne 0) { return @('made') }
+  $m = Join-Path $dir 'links/updated.txt'  # video sites change often, so once a week the newest yt-dlp
+  if (-not $Once -and (-not (Test-Path -LiteralPath $m) -or (Get-Item -LiteralPath $m).LastWriteTime -lt (Get-Date).AddDays(-7))) {
+    Set-Content -LiteralPath $m -Value (Get-Date).ToString('s') -Encoding ASCII
+    Start-Process -FilePath $linkPy -ArgumentList "-I `"$linkRun`" --update" -WindowStyle Hidden
+  }
+  return @('made', 'fetch')
+}
+$judge = $null; $asked = $false
 $shell = (Get-Process -Id $PID).Path
 $running = @{}; $waiting = New-Object Collections.ArrayList
 Log 'started'
 $mine = (Get-Item -LiteralPath $PSCommandPath).LastWriteTimeUtc
 while ($true) {
   # A newer script was put here: stop between jobs, and the task starts the new one within five minutes.
-  if ($running.Count -eq 0 -and $waiting.Count -eq 0 -and (Get-Item -LiteralPath $PSCommandPath).LastWriteTimeUtc -ne $mine) { Log 'new script, starting again'; break }
+  if ($running.Count -eq 0 -and $waiting.Count -eq 0 -and -not $judge -and (Get-Item -LiteralPath $PSCommandPath).LastWriteTimeUtc -ne $mine) { Log 'new script, starting again'; break }
   try {
     # New programs are found without a restart.
-    if ($env:OS -eq 'Windows_NT') { $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:APPDATA\npm;$env:USERPROFILE\.local\bin;$env:USERPROFILE\.grok\bin" }
+    if ($env:OS -eq 'Windows_NT') { $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:APPDATA\npm;$env:USERPROFILE\.local\bin;$env:USERPROFILE\.grok\bin;$env:LOCALAPPDATA\agy\bin" }
     foreach ($id in @($running.Keys)) {
       $j = $running[$id]
       if (-not $j.p.HasExited) { continue }
       if (Test-Path -LiteralPath $j.result) { $o = [IO.File]::ReadAllText($j.result) | ConvertFrom-Json }
       else { $o = New-Object PSObject -Property @{ state = 'failed'; result = ''; note = 'ask-ai.ps1 ended without a result' } }
       $o | Add-Member -NotePropertyName id -NotePropertyValue ([long]$id) -Force
+      $o | Add-Member -NotePropertyName from -NotePropertyValue $j -Force
       [void]$waiting.Add($o); $running.Remove($id); Log "$($j.name): $($o.state)"
     }
     # A result that can't be sent (no internet) stays here and is sent again.
@@ -104,7 +173,8 @@ while ($true) {
     foreach ($o in @($waiting)) {
       $no = [int]$o.refused
       try {
-        $a = Ask-Cortex 'finish' $o
+        $a = Ask-Cortex 'finish' ($o | Select-Object -Property * -ExcludeProperty from, refused)
+        if ($a.ok -and $o.from -and $o.state -ne 'limit') { Send-Made $o.from ([string]$o.result) }
         if ($a.ok -or $a.error -eq 'not running') { $waiting.Remove($o); continue }
         if ($a.error -eq 'bad token') { $off = $true; break }
         Log "Cortex refused the result of job $($o.id): $($a.error)"; $no = [math]::Max(5, $no + 1)
@@ -120,8 +190,29 @@ while ($true) {
     }
     if ($off) { throw 'this computer is turned off in Cortex. Results are kept until the setup line is pasted again' }
     $have = @(); if (Installed 'codex') { $have += 'chatgpt' }; if (Installed 'claude') { $have += 'claude' }; if (Installed 'agy') { $have += 'gemini' }; if (Installed 'opencode') { $have += 'deepseek' }; if (Installed 'grok') { $have += 'grok' }
-    $r = Ask-Cortex 'next' @{ running = @(@($running.Keys) + @($waiting | ForEach-Object { $_.id }) | ForEach-Object { [long]$_ }); have = $have }
+    $offAi = @(); $of = Join-Path $dir 'ai-off.txt'; if (Test-Path -LiteralPath $of) { $offAi = @(Get-Content -LiteralPath $of | ForEach-Object { $_.Trim().ToLower() }) }
+    $have = @($have | Where-Object { $offAi -notcontains $_ })
+    if ($canAt -lt (Get-Date).AddMinutes(-10)) { $can = @(Look-Links); $canAt = Get-Date }
+    # the answer to a question of Cortex goes back first
+    if ($judge -and $judge.p.HasExited) {
+      $b = @{ id = $judge.id }; $o = $null
+      if (Test-Path -LiteralPath $judge.result) { $o = [IO.File]::ReadAllText($judge.result) | ConvertFrom-Json }
+      if ($o -and $o.state -eq 'done') { $b.answer = [string]$o.result } elseif ($o) { $b.error = [string]$o.note } else { $b.error = 'no answer' }
+      $null = Ask-Cortex 'judged' $b; Log "question $($judge.id) for $($judge.ai): $(if ($b.error) { 'no clear answer' } else { 'answered' })"; $judge = $null
+    }
+    if ($Once -and $asked) { if ($running.Count -or $judge) { Start-Sleep -Seconds 1; continue }; if (-not $waiting.Count) { break } }
+    $asked = $true
+    $r = Ask-Cortex 'next' @{ can = @($can); judges = @($have | Where-Object { $_ -ne 'deepseek' }); judge = (-not $judge); running = @(@($running.Keys) + @($waiting | ForEach-Object { $_.id }) | ForEach-Object { [long]$_ }); have = $have }
     if (-not $r.ok) { Log "Cortex said no: $($r.error)" }
+    if ($r.judge -and $r.judge.id -and -not $judge) {
+      $text = [string]$r.judge.prompt; if ($text.Contains('{{PROJECT FILES}}')) { $text = $text.Replace('{{PROJECT FILES}}', (Project-Files ([string]$r.judge.project))) }
+      $base = Join-Path $tmp 'question'; [IO.File]::WriteAllText("$base.txt", $text, $utf8)
+      $s = @{ ai = $r.judge.ai; project = 'cortex'; job = 'QUESTION'; promptFile = "$base.txt"; dont = 'Anything else than answering the question.'; files = ''; minutes = 5; continue = $false; judge = $true; root = $tmp }
+      [IO.File]::WriteAllText("$base.json", ($s | ConvertTo-Json -Compress), $utf8)
+      if (Test-Path -LiteralPath "$base-result.json") { Remove-Item -LiteralPath "$base-result.json" }
+      $p = Start-Process -FilePath $shell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$ask`" -Spec `"$base.json`" -ResultFile `"$base-result.json`"" -RedirectStandardOutput "$base-out.txt" -RedirectStandardError "$base-err.txt" -PassThru -NoNewWindow
+      $null = $p.Handle; $judge = @{ p = $p; id = [long]$r.judge.id; ai = $r.judge.ai; result = "$base-result.json" }
+    }
     foreach ($j in @($r.jobs)) {
       if (-not $j) { continue }
       $base = Join-Path $tmp ([string][long]$j.id)
@@ -131,16 +222,16 @@ while ($true) {
       if ($again -and -not (Test-Path -LiteralPath (Join-Path $dir "AI Jobs/$($j.project)/$($j.job)/session-$($j.ai).txt"))) { $again = $false }
       if ($again) { $text = "Go on with job $($j.job) where you stopped. First look at what you already saved and do not redo it. The job:`n`n$text" }
       [IO.File]::WriteAllText("$base.txt", $text, $utf8)
-      $s = @{ ai = $j.ai; project = $j.project; job = $j.job; promptFile = "$base.txt"; dont = $j.dont; files = ($files -join '|'); minutes = [int]$j.max_minutes; continue = $again }
+      $s = @{ ai = $j.ai; project = $j.project; job = $j.job; promptFile = "$base.txt"; dont = $j.dont; files = ($files -join '|'); minutes = [int]$j.max_minutes; continue = $again; fetch = [string]$j.fetch }
       [IO.File]::WriteAllText("$base.json", ($s | ConvertTo-Json -Compress), $utf8)
       if (Test-Path -LiteralPath "$base-result.json") { Remove-Item -LiteralPath "$base-result.json" }
       $p = Start-Process -FilePath $shell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$ask`" -Spec `"$base.json`" -ResultFile `"$base-result.json`"" -RedirectStandardOutput "$base-out.txt" -RedirectStandardError "$base-err.txt" -PassThru -NoNewWindow
       $null = $p.Handle
-      $running[[string][long]$j.id] = @{ p = $p; result = "$base-result.json"; name = "$($j.project) $($j.job) ($($j.ai))" }
+      $running[[string][long]$j.id] = @{ p = $p; result = "$base-result.json"; name = "$($j.project) $($j.job) ($($j.ai))"; id = [long]$j.id; project = [string]$j.project; job = [string]$j.job; at = (Get-Date).AddSeconds(-2) }
       Log "$($j.project) $($j.job) ($($j.ai)): started"
     }
   } catch { Log "problem: $($_.Exception.Message)" }
-  if ($Once -and $running.Count -eq 0 -and $waiting.Count -eq 0) { break }
+  if ($Once -and $running.Count -eq 0 -and $waiting.Count -eq 0 -and -not $judge) { break }
   if ($Once) { Start-Sleep -Seconds 1 } else { Start-Sleep -Seconds 45 }
 }
 $mutex.ReleaseMutex()

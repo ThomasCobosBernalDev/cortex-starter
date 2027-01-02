@@ -91,14 +91,16 @@ First check if that AI can connect Supabase itself (see [`start/`](start)), beca
 ## 9. Save a thought from your phone
 It is part of the same step 7. Then open **Add a chat** on your Cortex page and follow the phone capture card.
 
-**Links and videos:** open **Saved** on your Cortex page and click **Save from Chrome or iPhone**. It gives you a button for your browser and a Share button for your iPhone. Without it, paste a link on the Saved page or tell your main AI to save it.
+**Links and videos:** open **Saved** on your Cortex page and click **Save from Chrome or iPhone**. It gives you a button for your browser and a Share button for your iPhone. Without it, paste a link on the Saved page or tell your main AI to save it. Your computer opens each link within minutes, and one of your AIs writes down what matters.
 
 ## 10. The job line
-It is part of the setup: jobs for your other AIs wait in your Cortex, and your computer starts them without using any AI, also while your main AI is at its limit. A job stopped by a 5-hour limit goes on after the reset. Ask your AI "what is in the job line?", or say "pause the job line". To turn it off on the computer:
+It is part of the setup: jobs for your other AIs wait in your Cortex, and your computer starts them without using any AI, also while your main AI is at its limit. A job stopped by a 5-hour limit goes on after the reset, one that stopped early is solved by itself, and an idle AI gets new jobs for your HIGH projects. Ask your AI "what is in the job line?", or say "pause the job line". To turn it off on the computer:
 
 ```
 powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Cortex\cortex-jobs.ps1" -Uninstall
 ```
+
+On a Mac, in Terminal: `python3 ~/Cortex/cortex-jobs.py --uninstall`. To keep one AI away from jobs, write its name on a line in `Cortex/ai-off.txt`.
 
 ## 11. Add another AI, also with a free account
 Gemini and Grok take jobs in the terminal on a free account: make one and sign in. If a page asks for a card, skip it. DeepSeek needs no account at all. Paste this to your main AI:
@@ -106,7 +108,7 @@ Gemini and Grok take jobs in the terminal on a free account: make one and sign i
 ```
 Add Gemini and Grok to my AI team with my free accounts, so they take jobs in the terminal and not in a browser. Don't suggest paid plans.
 1. Run select to_regprocedure('mc.main_set(text)'); If it is empty, my Cortex is from before January 1, 2027. Then walk me through step 2 of the START_HERE.md below first: pasting the newest setup.sql into Supabase. It keeps my data.
-2. Give me the PowerShell line from step 4 of https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md again, with my address and publishable key filled in. It gets the newest scripts, keeps my pairing, and only asks about what is missing. Tell me to answer Y for Gemini and Grok and to sign in with my own accounts.
+2. Give me the line for my computer (Windows or Mac) from step 4 of https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/START_HERE.md again, with my address and publishable key filled in. It gets the newest scripts, keeps my pairing, and only asks about what is missing. Tell me to answer Y for Gemini and Grok and to sign in with my own accounts.
 3. When the window is done, run select mc.ai_set('{"ai":"gemini","on":true,"plan":"Free"}'); and the same for grok.
 4. Test each one with one tiny job through mc.ai_job_add, and show me the answer. If one is refused on my free account, turn it off with "on":false and tell me in one line.
 ```

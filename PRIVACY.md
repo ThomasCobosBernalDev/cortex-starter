@@ -1,5 +1,7 @@
 # Stop AI companies from training on your chats
 
+**What Cortex itself shows your AIs:** when it plans jobs for an idle AI, your main AI sees the project's notes, the names of its newest text files and the start of its plan files (like a README). The AI that gets the job sees copies of the files named in it. Files that look private are left out. Turn planning off with `select mc.autoplan_all(false);`, or keep a folder out by not adding it to `Cortex/projects.json`.
+
 Most AI companies can use what you type to train or improve their models, and the switch is often on already. Turning it off is free and takes about a minute for each one. Everything keeps working.
 
 Do it in every AI you use, and in every account you have there.

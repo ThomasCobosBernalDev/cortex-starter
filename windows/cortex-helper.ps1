@@ -1,5 +1,5 @@
 # Cortex computer helper for Windows: sends CPU, memory, storage and battery to your own database every 2 minutes,
-# and how much of Claude and ChatGPT is used every 15 minutes. Reading usage runs no AI and costs nothing.
+# and how much of Claude, ChatGPT, Gemini and Grok is used every 15 minutes. Reading usage runs no AI and costs nothing.
 # Set it up once:  powershell -ExecutionPolicy Bypass -File cortex-helper.ps1 -Install -Url https://YOURID.supabase.co -Key PUBLISHABLE_KEY -Token DEVICE_TOKEN
 # Turn it off:     powershell -ExecutionPolicy Bypass -File cortex-helper.ps1 -Uninstall
 param([switch]$Install, [switch]$Uninstall, [string]$Url, [string]$Key, [string]$Token)
@@ -54,7 +54,7 @@ $p.top = @(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Obje
 function Find-Program([string]$n) {
   $f = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $env:OS -ne 'Windows_NT' -or $_.Source -match '\.(exe|cmd)$' } | Select-Object -First 1
   if ($f) { return $f.Source }
-  foreach ($x in @("$env:USERPROFILE\.local\bin\$n.exe", "$env:APPDATA\npm\$n.cmd")) { if (Test-Path -LiteralPath $x) { return $x } }
+  foreach ($x in @("$env:USERPROFILE\.local\bin\$n.exe", "$env:APPDATA\npm\$n.cmd", "$env:LOCALAPPDATA\agy\bin\$n.exe", "$env:USERPROFILE\.grok\bin\$n.exe")) { if (Test-Path -LiteralPath $x) { return $x } }
 }
 # Runs a program with a time limit, sends it some lines, and returns what it printed.
 function Read-Program([string]$exe, [string]$arguments, [string[]]$lines, [string]$until, [int]$seconds) {
@@ -96,6 +96,14 @@ function Read-Reset([string]$s, [bool]$week = $false) {
   if ($week -and ($w -lt $now.AddMinutes(-5) -or $w -gt $now.AddDays(8))) { return $null }
   return [long][math]::Floor(($w.ToUniversalTime() - (New-Object DateTime 1970, 1, 1, 0, 0, 0, ([DateTimeKind]::Utc))).TotalSeconds)
 }
+# A reset time as it comes out of JSON ("2027-01-09T00:14:03Z", or already a date) in unix seconds, or nothing.
+function Read-Iso($v) {
+  if ($null -eq $v -or "$v" -eq '') { return $null }
+  if ($v -is [datetime]) { $w = $v } else { $w = [datetime]::Parse([string]$v, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind) }
+  return [long][math]::Floor(($w.ToUniversalTime() - (New-Object DateTime 1970, 1, 1, 0, 0, 0, ([DateTimeKind]::Utc))).TotalSeconds)
+}
+# The JSON a program printed, also when a line of text came before it.
+function Read-Json([string]$o) { $i = $o.IndexOf('{'); if ($i -ge 0) { return ($o.Substring($i) | ConvertFrom-Json) } }
 $mark = Join-Path $dir 'usage-read.txt'
 if ($Install -or -not (Test-Path -LiteralPath $mark) -or (Get-Item -LiteralPath $mark).LastWriteTime -lt (Get-Date).AddMinutes(-14)) {
   Set-Content -LiteralPath $mark -Value (Get-Date).ToString('s') -Encoding ASCII
@@ -121,6 +129,33 @@ if ($Install -or -not (Test-Path -LiteralPath $mark) -or (Get-Item -LiteralPath 
           $m = [long]$w.windowDurationMins; $e = @{ ai = 'chatgpt'; win = $(if ($m -le 600) { '5h' } elseif ($m -le 11000) { 'week' } else { 'month' }); pct = [double]$w.usedPercent }
           if ($w.resetsAt) { $e.resets_at = [long]$w.resetsAt }; [void]$use.Add($e)
         } }
+    }
+  } catch { }
+  # Gemini and Grok print their own numbers. No prompt is sent, so this uses nothing. A value that is missing is left out, never sent as 0.
+  try {
+    $exe = Find-Program 'agy'
+    if ($exe) {
+      $u = Read-Json (Read-Program $exe 'usage --json' @() '' 30)
+      foreach ($g in @($u.command.data.groups)) {
+        if (-not $g -or $g.name -notlike 'Gemini*') { continue }  # the other group is for Claude and GPT inside Google's app
+        foreach ($w in @($g.buckets)) {
+          if (-not $w -or $null -eq $w.remaining_fraction) { continue }
+          $win = @{ 'weekly' = 'week'; '5h' = '5h' }[[string]$w.window]; if (-not $win) { continue }
+          $e = @{ ai = 'gemini'; win = $win; pct = [math]::Round([math]::Max(0, [math]::Min(100, 100 * (1 - [double]$w.remaining_fraction))), 1) }
+          $r = $null; try { $r = Read-Iso $w.reset_time } catch { }; if ($r) { $e.resets_at = $r }; [void]$use.Add($e)
+        }
+      }
+    }
+  } catch { }
+  try {
+    $exe = Find-Program 'grok'
+    if ($exe) {
+      $u = Read-Json (Read-Program $exe 'usage --json' @() '' 30)
+      $win = @{ 'weekly' = 'week'; 'monthly' = 'month' }[[string]$u.period]
+      if ($win -and $null -ne $u.usedPercent) {
+        $e = @{ ai = 'grok'; win = $win; pct = [math]::Round([math]::Max(0, [math]::Min(100, [double]$u.usedPercent)), 1) }
+        $r = $null; try { $r = Read-Iso $u.resetsAt } catch { }; if ($r) { $e.resets_at = $r }; [void]$use.Add($e)
+      }
     }
   } catch { }
   if ($use.Count) { $p.usage = @($use) }
@@ -182,4 +217,4 @@ for ($i = 1; $i -lt $batches.Count; $i++) {
   $p.tokens = $batches[$i]; $p.Remove('usage'); $body = [Text.Encoding]::UTF8.GetBytes((@{ token = $c.token; p = $p } | ConvertTo-Json -Depth 6 -Compress))
   $null = Invoke-RestMethod -Method Post -Uri "$($c.url)/rest/v1/rpc/cortex_ping" -Headers @{ apikey = $c.key } -ContentType 'application/json' -Body $body -TimeoutSec 20
 }
-if ($Install) { if ($r.ok) { Write-Output 'Cortex helper is on. This computer shows on the dashboard now.'; Write-Output ("Usage read for: " + $(if ($p.usage) { (@($p.usage | ForEach-Object { $_.ai }) | Select-Object -Unique) -join ', ' } else { 'none yet. Check that claude and codex are signed in.' })) } else { Write-Output "It did not work: $($r.error)"; exit 1 } }
+if ($Install) { if ($r.ok) { Write-Output 'Cortex helper is on. This computer shows on the dashboard now.'; Write-Output ("Usage read for: " + $(if ($p.usage) { (@($p.usage | ForEach-Object { $_.ai }) | Select-Object -Unique) -join ', ' } else { 'none yet. Check that your AIs are signed in.' })) } else { Write-Output "It did not work: $($r.error)"; exit 1 } }

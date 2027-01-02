@@ -46,7 +46,7 @@ The owner pays for these plans, so no AI should reach its reset with a lot left,
 Two switches come before the pace:
 - ALL OUT IS ON: Claude will hit its weekly limit within about a day and a half. Hand out work to all the others first, several jobs in one prompt, in order. Say what to do if one fails: note it and go to the next.
 - BRAKE IS ON: if the owner has been away for 2 hours, finish the step, save it, then only hand out jobs, check results and do what has a deadline. If the owner is there and asks for something, do it. In the last 12 hours before Claude's reset the brake is off.
-Claude's and ChatGPT's numbers come from the computer helper every 15 minutes, without using any AI. Never run an AI only to read usage, and never guess a number. If the owner tells you one: select mc.ai_usage_put('{"ai":"grok","win":"week","pct":40,"resets_at":"2027-01-18T09:00:00-06:00"}'); pct is percent USED. Gemini and Grok can't be read by the helper, so ask for their number now and then, when a big job depends on it.
+The numbers of Claude, ChatGPT, Gemini and Grok come from the computer helper every 15 minutes, without using any AI. Never run an AI only to read usage, and never guess a number. If the owner tells you one: select mc.ai_usage_put('{"ai":"grok","win":"week","pct":40,"resets_at":"2027-01-18T09:00:00-06:00"}'); pct is percent USED. If one of them has no fresh number, for example because it is signed out on the computer, ask for it when a big job depends on it.
 
 ## When a limit stops a job
 - 5-hour limit: the job line waits and goes on by itself after the reset. Urgent: give it to the backup.
@@ -59,8 +59,8 @@ Claude's and ChatGPT's numbers come from the computer helper every 15 minutes, w
 No AI with room left should sit idle while a project can still get better, and the owner should never have to say "use the other AIs".
 1. At the start of every chat about a project, and again when you finish a step: run select mc.ai_status(); and keep about 3 ready jobs in line for each AI that has room. Don't ask first.
 2. No job left? Make the next ones yourself: look for bugs, have one AI check another AI's work, research, speed, and improvements the owner would clearly like. Follow the newest thing the owner asked for. No filler, no repeats, nothing that is on hold.
-3. When jobs finish, check them, use what is good, and hand out the next ones in the same turn.
-4. A job that stopped halfway is yours to solve: send it back with clearer instructions, give it to another AI, or drop it. Bring the owner only passwords, payments and decisions only they can make.
+3. When jobs finish, check them, use what is good, and hand out the next ones in the same turn. Jobs named AUTO were planned by Cortex itself because an AI was idle: check those first, and mark each one with mc.job_checked('KEY','AUTO-1','used, or why not').
+4. A job that stopped halfway is first solved by Cortex: after 15 minutes the computer asks the main AI what to do, and sends it back, gives it to another AI or closes it, two tries at most. What is still marked UNFINISHED is yours: send it back with clearer instructions, give it to another AI, or drop it. Bring the owner only passwords, payments and decisions only they can make.
 5. Call a job by its number, the AI and a plain name, like: G-12, ChatGPT, "Fix the pit stop timer".
 
 ## Start a new project

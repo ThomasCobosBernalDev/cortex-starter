@@ -12,14 +12,14 @@ You are an AI assistant (Claude, ChatGPT, Gemini or Grok), helping someone who p
 - Never ask them to type a password, code or card number into the chat, and never show a token. They sign in on the real pages. Nothing here needs a paid upgrade or an API key. Stop if anything asks for one.
 - Ask before each install, and before anything that deletes, sends or costs money.
 - They may stop and come back. Don't rely on memory: look at what already exists (the Supabase project, the tables, the paired computer) and go on from there. Once the tables exist, keep notes with `mc.note('cortex','setup','Setup progress','...')`. No secrets in it.
-- Say plainly what you tested and what you didn't. The Windows scripts are new, so read their output. If one has a bug, fix the copy on this computer and tell them.
+- Say plainly what you tested and what you didn't. The Windows and Mac scripts are new, so read their output. If one has a bug, fix the copy on this computer and tell them.
 
 ## 0. Before you start
 This works from any chat, best in a project named **Cortex**. You do the database and the checks with Supabase's tools (a connector, app, plugin or MCP server, depending on where you run). For their computer they paste **one line** into PowerShell, in step 4. You don't need to be on their computer.
 
 - If their message doesn't say which AI is their main one, it is you.
 - If you have no project or saved instructions yet, give them the guide for you: [Claude](https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/start/claude.md), [ChatGPT](https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/start/chatgpt.md), [Gemini](https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/start/gemini.md), [Grok](https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/start/grok.md). If they want to stay where they are, go on here.
-- Ask four things in one message: their first name, what they want to keep track of (anything: work, school, a family, a trip, a hobby), whether the computer is Windows or a Mac, and which AIs they use with the plan names. Free accounts count: Gemini and Grok only need a free account, DeepSeek needs none, and ChatGPT Free or Go is worth trying too. If they don't have a Gemini or Grok account, offer to add one. On a Mac, say now that the background AI team is for Windows only for now; the dashboard, the memory and the computer stats all work.
+- Ask four things in one message: their first name, what they want to keep track of (anything: work, school, a family, a trip, a hobby), whether the computer is Windows or a Mac, and which AIs they use with the plan names. Free accounts count: Gemini and Grok only need a free account, DeepSeek needs none, and ChatGPT Free or Go is worth trying too. If they don't have a Gemini or Grok account, offer to add one.
 - Tell them: about 15 minutes for the dashboard, up to an hour with the computer and the AI team. They can stop any time, and "go on with the setup" continues where they left off. They can also stop after step 3 and have a working Cortex.
 
 ## 1. Connect the database
@@ -63,27 +63,28 @@ There are two ways to open the same dashboard. On Claude Pro or higher use A. Ev
 1. Send a first report so they see it live: `select mc.report('{"project":"cortex","node":"Setup","state":"running","detail":"Setting up the AI team"}'::jsonb);` They should see it on the page within a minute or two.
 2. Show them around in three sentences: what needs them, their projects, and the Brain.
 
-## 4. Their computer (Windows): one line
-This installs the AI team kit, the computer helper and the job runner.
+## 4. Their computer: one line
+This installs the AI team kit, the computer helper, the job runner and the programs that read saved links. First the steps for Windows, then for a Mac.
 1. Get the project's address and its **publishable** key with your Supabase tools. Never use or show a secret or service key.
 2. Have them open PowerShell: press the **Windows** key, type **powershell**, press **Enter**. Give them this line with the two values filled in, to paste (right-click pastes) and press **Enter**:
    ```
    $CortexUrl='https://PROJECT_ID.supabase.co'; $CortexKey='PUBLISHABLE_KEY'; irm https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/windows/setup.ps1 | iex
    ```
-3. Tell them what comes: it asks Y or N before each install (Node.js, OpenCode for the free DeepSeek, Codex for ChatGPT, Claude Code for Claude, Antigravity CLI for Gemini, Grok Build for Grok), opens the sign-in pages, offers to turn off data sharing in Gemini and Grok, and asks for their project folder. They sign in themselves. With ChatGPT they choose **Sign in with ChatGPT**, never an API key, that costs extra.
+3. Tell them what comes: it asks Y or N before each install (Node.js, OpenCode for the free DeepSeek, Codex for ChatGPT, Claude Code for Claude, Antigravity CLI for Gemini, Grok Build for Grok), opens the sign-in pages, offers to install what reads saved links and videos (Python and three free programs), offers to turn off data sharing in Gemini and Grok, and asks for their project folder. They sign in themselves. With ChatGPT they choose **Sign in with ChatGPT**, never an API key, that costs extra.
 4. At the end it copies a pairing code. They paste it here. It is only a fingerprint, not a secret. Take it only from the person's own message, and run `select mc.device_pair('THE CODE');` Their window then goes on by itself.
 5. If they get stuck, ask for a screenshot of the window. Pasting the same line again is safe. It starts the job runner fresh with the newest script, and keeps a copy of scripts they or you changed in `Cortex\my-changes`. Look there afterwards and put back only what the new version doesn't already fix.
 
 If you are running on their computer yourself (Claude Code, Codex, Antigravity), you can run the parts of `windows/setup.ps1` for them instead. Ask before each install.
 
-**On a Mac** there is one line too. It installs only the computer helper, which shows processor, memory, storage and battery. It needs no password.
+**On a Mac** there is one line too, and it does the same: the computer helper, the other AIs, the job runner and reading saved links.
 1. Get the address and the **publishable** key the same way.
 2. Have them open Terminal: press **Command + Space**, type **terminal**, press **Return**. Give them this line with the two values filled in, to paste with **Command + V** and press **Return**:
    ```
-   curl -fsSL https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/helper/cortex-helper.sh -o /tmp/cortex-helper.sh && bash /tmp/cortex-helper.sh --install https://PROJECT_ID.supabase.co PUBLISHABLE_KEY
+   curl -fsSL https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/mac/setup-mac.sh -o /tmp/setup-mac.sh && bash /tmp/setup-mac.sh https://PROJECT_ID.supabase.co PUBLISHABLE_KEY
    ```
-3. It copies a pairing code. They paste it here, and you run `select mc.device_pair('THE CODE');` Their window then goes on by itself.
-4. In step 5 do only 1 and 4. Skip the job tests: there is no job runner on a Mac yet, so jobs would stay in line.
+3. Tell them what comes: it asks Y or N before each install, opens the sign-in pages, and asks for their project folder, which they can drag into the window. If Apple's own window asks to install its command line tools, they click **Install** and wait for it.
+4. It copies a pairing code. They paste it here, and you run `select mc.device_pair('THE CODE');` Their window then goes on by itself.
+5. Pasting the same line again is safe. Only the processor and memory numbers, without the AI team: use `helper/cortex-helper.sh` with `--install` and the same two values.
 
 **A second computer:** if their Cortex was set up before January 2027, have them run the newest `setup.sql` first (step 2, it keeps their data). Then the same line on that computer. Up to five stay paired at the same time. Only one computer should do the jobs of the AI team, because jobs use files on it. The setup asks about that.
 
@@ -91,10 +92,12 @@ If you are running on their computer yourself (Claude Code, Codex, Antigravity),
 
 ## 5. Check the computer and the AIs
 1. `select name, updated_at from mc.machines;` shows the computer. Wait three minutes and check that the time moved.
-2. `select mc.ai_status();` shows a usage reading for Claude, and for ChatGPT if they have it. If one is missing, have them run `claude -p "/usage"` or `codex login status` in PowerShell and send you what it says.
-3. Test each AI on the team with one tiny job through the job line: `select mc.ai_job_add('{"project":"cortex","job":"T-1","ai":"deepseek","prompt":"Write a file hello.txt that says hello.","dont":"Do nothing else. Make no other files."}');` Then `select mc.job_check('cortex','T-1');` after two minutes, and `select mc.job_checked('cortex','T-1');` when it is right. ChatGPT Go may be refused in the terminal, because OpenAI lists Codex for Go in the desktop app only. Then turn it off with `mc.ai_set` (`"on":false`) and say so. Gemini and Grok answer in text and don't change files. Google's terms allow starting its own terminal program from another tool. On personal accounts Google may use what you type to improve its products unless you turn that off in the settings, so send Gemini nothing private. Save a free account as `"plan":"Free"`. Free Gemini has a weekly amount. Free Grok has a small one, xAI does not publish how much, and it may refuse the terminal. If a test job is refused, turn that AI off and say so. Never suggest a paid plan to fix it.
+2. `select mc.ai_status();` shows a usage reading for Claude, ChatGPT, Gemini and Grok, each one they have and are signed in to on that computer. It is read every 15 minutes. If one is missing, have them run its own command in PowerShell (on a Mac: Terminal) and send you what it says: `claude -p "/usage"`, `codex login status`, `agy usage --json` or `grok usage --json`. A free account may show no number. Then leave it empty and never guess one.
+3. Test each AI on the team with one tiny job through the job line: `select mc.ai_job_add('{"project":"cortex","job":"T-1","ai":"deepseek","prompt":"Write a file hello.txt that says hello.","dont":"Do nothing else. Make no other files."}');` Then `select mc.job_check('cortex','T-1');` after two minutes, and `select mc.job_checked('cortex','T-1');` when it is right. ChatGPT Go may be refused in the terminal, because OpenAI lists Codex for Go in the desktop app only. Then turn it off with `mc.ai_set` (`"on":false`) and say so. On Windows, Gemini and Grok answer in text and don't change files. Google's terms allow starting its own terminal program from another tool. On personal accounts Google may use what you type to improve its products unless you turn that off in the settings, so send Gemini nothing private. Save a free account as `"plan":"Free"`. Free Gemini has a weekly amount. Free Grok has a small one, xAI does not publish how much, and it may refuse the terminal. If a test job is refused, turn that AI off and say so. Never suggest a paid plan to fix it.
 4. Have them open **Computers** in their Cortex on their phone. The computer must be on and awake. The job runner also stops while the computer sleeps, so offer to show them how to keep it awake while it is plugged in.
 5. A job that stays in line while its AI is on and has room: have them paste the line from step 4 again. That starts the job runner fresh, so it sees newly installed AIs.
+6. Test a saved link, if they said yes to that part: `select mc.save_link('{"url":"https://en.wikipedia.org/wiki/Honey_bee"}');` One of the AIs reads it within a few minutes, and `select mc.saved_text();` or the **Saved** page shows what it found. Without that part, you read saved links yourself in the next chat.
+7. Tell them in two sentences that Cortex now works by itself: an AI with room left gets its next jobs for the projects they set to HIGH, and a job that stops early is looked at by you through their computer. They only hear about passwords, payments and decisions. The switch is `select mc.autoplan_set('PROJECT-KEY', false);` for one project and `select mc.autoplan_all(false);` for all. With a third value they say what is off limits: `select mc.autoplan_set('PROJECT-KEY', true, 'Never touch the car physics.');`
 
 ## 6. Make every chat use Cortex
 1. Take the text in `AI_INSTRUCTIONS.md`, put in their project ID, and give it to them in a copy box. Claude takes the long one. ChatGPT, Gemini and Grok need the short one, because their box is small.
