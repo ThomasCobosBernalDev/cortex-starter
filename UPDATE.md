@@ -67,6 +67,11 @@ No. Your projects read the rules and the latest state from your Cortex at the st
 
 ## What changed
 
+### 2027-01-02-6
+- **A safer web page.** A phone or browser paired with your Cortex can now use only what the dashboard's own screens and buttons need. It can no longer rewrite or delete your notes, switch AIs off or log earnings.
+- A paired device can still read your Cortex and make an address for another AI, so if you lose one, ask your AI to run `select mc.page_list();`, take it away with `select mc.page_off(NUMBER);` and check your AI addresses.
+- (only the whole `setup.sql`, once. Nothing to paste on the computer.)
+
 ### 2027-01-02-5
 - **Another AI can step in when your main AI is out of usage.** You ask it in normal words. It reads where things stand, keeps a copy of each file it changes, and writes down what it did.
 - **Everyone is on the same page afterwards.** Your main AI sees those changes first when it is back, checks them, and tells you if the fix made sense or left a bug.
