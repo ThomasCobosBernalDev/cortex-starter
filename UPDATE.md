@@ -64,6 +64,13 @@ No. Your projects read the rules and the latest state from your Cortex at the st
 
 ## What changed
 
+### 2027-01-02-12
+- **Watch the AIs think in the group chat.** Every AI you ask opens its own window, and you see live what it looks up and writes. When all answers are in, they talk it over by themselves: what is wrong, what is missing, whose answer is better. Then your main AI writes **one final answer**, right below the whole discussion. For a quick answer, switch **Talk it over** off. Talking it over uses about 2 to 3 times as much as a quick answer, so that switch and fewer AIs save the most.
+- **Follow-up questions remember more.** In the same chat, the AIs get your last 5 questions with their answers, in short. **New chat** starts fresh.
+- **Jobs and Activity are one page,** and the phone pages are shorter, with Saved and Artifacts in the bottom bar.
+- It needs the computer line once more. Until then the group chat still answers, only without the live lines.
+- (the whole `setup.sql`, the dashboard, and the line for the computer.)
+
 ### 2027-01-02-11
 - **Group chat.** Ask one question, and every AI you pick answers once, in a few sentences. Drop in up to three pictures, for example two thumbnails. Tap **Let them discuss** and each one reacts to the others. Each AI gets only your question and the one before it, and one that is close to its limit sits out, so it uses very little. Nothing runs until you ask. It needs the computer line once more, and the computer on and awake.
 - **The nightly copy into your Cortex** is a ready prompt now: once a night your AI copies new notes, documents, skills and pages into the Brain, so every other AI can find them. [EXTRAS.md, number 7](EXTRAS.md#7-copy-your-notes-into-the-brain-every-night). Offer it to people who don't have it yet.

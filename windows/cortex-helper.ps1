@@ -3,7 +3,7 @@
 # Set it up once:  powershell -ExecutionPolicy Bypass -File cortex-helper.ps1 -Install -Url https://YOURID.supabase.co -Key PUBLISHABLE_KEY -Token DEVICE_TOKEN
 # Turn it off:     powershell -ExecutionPolicy Bypass -File cortex-helper.ps1 -Uninstall
 param([switch]$Install, [switch]$Uninstall, [string]$Url, [string]$Key, [string]$Token)
-$kit = '2027-01-02-11'  # version of this script
+$kit = '2027-01-02-12'  # version of this script
 $ErrorActionPreference = 'Stop'
 # The AIs never get a key from your environment: an API key could cost real money.
 foreach ($n in @([Environment]::GetEnvironmentVariables().Keys)) { if ($n -match '(KEY|TOKEN|SECRET|PASSWORD)') { [Environment]::SetEnvironmentVariable($n, $null) } }

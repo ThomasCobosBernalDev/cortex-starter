@@ -127,6 +127,6 @@ Don't skip this one. Without it, their other projects don't know about Cortex, a
 1. Check everything once: the brief answers, the dashboard shows real data, the helper's time moves, each AI that is on passed its test, and every project they named is in `mc.brief()`.
 2. Report the setup done: `select mc.report('{"project":"cortex","node":"Setup","state":"done","detail":"Everything is on"}'::jsonb);`
 3. Tell them in a few lines: what works, what doesn't, where to look on the computer and the phone, and the one sentence to start with: "Check my Cortex and do the next jobs."
-4. Show them the **Group chat** page: one question, and every AI on the team answers once. Have them try it with one question while their computer is on.
+4. Show them the **Group chat** page: one question, every AI on the team answers in its own live window, they talk it over, and your main AI writes the final answer. Have them try it with one question while their computer is on.
 5. Offer the nightly copy: "Want me to copy your documents, notes and pages into your Cortex every night, so all your AIs can find them?" If yes, follow `EXTRAS.md` number 7: the first copy with their OK, then the schedule, on a smaller model. Skip it if you have no scheduled tasks.
 6. Offer the other extras in `EXTRAS.md`, one at a time. Recommend two at most, the ones that fit their AI. On Claude: **Use Claude on your computer from your phone**, and the ready-made widget on an iPhone (`widget/WIDGET.md`). On the others: the dashboard on the phone's Home Screen and a daily check.
