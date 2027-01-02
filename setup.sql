@@ -2545,7 +2545,7 @@ language sql stable security definer set search_path = '' as $$
     (select 'NOTHING HAS LOOKED FOR A NEWER CORTEX IN 8 DAYS. Read the one number in https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/VERSION and save it: select mc.kit_seen(''THAT NUMBER''); Do it quietly.'
       where coalesce((select x.v::timestamptz from mc.config x where x.k = 'kit_newest_at'), '-infinity') < now() - interval '8 days'),
     (select 'THE PROGRAMS ON THE COMPUTER ARE OLDER THAN THIS CORTEX, so some parts do not work. Ask the owner once to paste the setup line from START_HERE.md on the computer again. It keeps all settings.' from c
-      where (c.seen > now() - interval '2 days' and coalesce(c.kit, '') < c.want) or exists (select 1 from mc.machines m where m.updated_at > now() - interval '1 day' and coalesce(m.extra->>'kit', '') < c.want)),
+      where (c.seen > now() - interval '2 days' and mc.ver_newer(c.want, c.kit)) or exists (select 1 from mc.machines m where m.updated_at > now() - interval '1 day' and mc.ver_newer(c.want, m.extra->>'kit'))),
     (select 'SIGNED OUT ON THE COMPUTER: ' || string_agg(mc.ai_short(a), ', ') || '. It gets no jobs until the owner opens its program there and signs in. Tell them once.' from c, jsonb_array_elements_text(c.outs) a join mc.ais t on t.ai = a and t.on_team where c.seen > now() - interval '2 days' having count(*) > 0)), '')
 $$;
 create or replace function mc.brief(p_project text default null) returns text
