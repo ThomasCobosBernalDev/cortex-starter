@@ -3932,7 +3932,7 @@ function machines(){
 var HEAT = {nominal:["Cool","var(--green)"], cool:["Cool","var(--green)"], fair:["Warm","var(--amber)"], warm:["Warm","var(--amber)"], serious:["Hot","var(--red)"], critical:["Too hot","var(--red)"]};
 function needItems(d){
   var out = [];
-  (S.alerts || "").split("\n").filter(Boolean).forEach(function(t){ if (/^Weekly usage is at/i.test(t)) return; var h = alertHit(d, t); if (h && h.node && h.node.live && h.node.state === "error") return; out.push({alert:true, text:t}); });
+  (S.alerts || "").split("\n").filter(Boolean).forEach(function(t){ if (/^Weekly (AI )?usage is at| has used \d+% of its /i.test(t)) return; var h = alertHit(d, t); if (h && h.node && h.node.live && h.node.state === "error") return; out.push({alert:true, text:t}); });
   d.nodes.filter(function(n){ return n.live && (n.state === "waiting" || n.state === "error") && onYou(n) && !snoozed(n); })
     .sort(function(a, b){ return (a.state === "error" ? 0 : 1) - (b.state === "error" ? 0 : 1) || waitSince(b) - waitSince(a); })
     .forEach(function(n){ out.push({node:n}); });
@@ -4912,7 +4912,7 @@ function renderNow(d, tab){
   NOW_TABS.forEach(function(t){ var a = el("a", "tab" + (t[0] === tab ? " on" : "")); a.href = "#/now/" + t[0]; a.appendChild(document.createTextNode(t[1])); a.appendChild(el("b", null, String(t[0] === "you" ? needItems(d).length : L[t[0]].length))); tb.appendChild(a); });
   var list = L[tab] || [];
   if (tab === "you") list = list.slice().sort(function(a, b){ return (snoozed(a) - snoozed(b)) || (a.state === "error" ? -1 : 0) - (b.state === "error" ? -1 : 0) || waitSince(b) - waitSince(a); });
-  var alerts = tab === "you" ? (S.alerts || "").split("\n").filter(function(t){ return t && !/^Weekly usage is at/i.test(t); }) : [];
+  var alerts = tab === "you" ? (S.alerts || "").split("\n").filter(function(t){ return t && !/^Weekly (AI )?usage is at| has used \d+% of its /i.test(t); }) : [];
   if (tab === "you") alerts = needItems(d).filter(function(x){ return x.alert; }).map(function(x){ return x.text; });
   alerts.forEach(function(t){ var r = el("button", "row"); r.type = "button"; r.onclick = function(){ alertGo(d, t); }; r.appendChild(dot("error")); var m = el("div"); m.appendChild(el("div", "t", t)); r.appendChild(m); r.appendChild(el("div", "r")); box.appendChild(r); });
   if (!list.length && !alerts.length) box.appendChild(el("div", "empty", tab === "you" ? "Nothing is waiting on you right now." : tab === "others" ? "Nothing is waiting on other people." : tab === "running" ? "Nothing is running right now. When a chat, agent or script starts, it shows up here." : tab === "done" ? "Nothing has finished yet today." : "Nothing has failed."));
