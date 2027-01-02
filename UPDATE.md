@@ -73,6 +73,7 @@ Turn it on only after a clear yes, and tell them how to switch it off.
 - **Idle AIs get jobs by themselves** for the projects you set to HIGH. Switch it off with `select mc.autoplan_all(false);`
 - **Saved links are read right away:** page text, transcript, still pictures, description and comments, where the site allows it.
 - **The Mac has it all too:** the AI team, the job line, usage and saved links.
+- **Claude jobs can save files again.** A newer Claude Code refused it, and the job still looked finished.
 - **Brain:** three buttons, Clean, Balanced and Full, choose how much it shows.
 - **Jobs page:** pictures and files each AI made, and which jobs Cortex planned itself.
 - (`updates/2027-01-02-3.sql`, the dashboard, and the line for the computer once more.)

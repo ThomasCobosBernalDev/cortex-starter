@@ -138,7 +138,7 @@ if ($Ai -eq 'chatgpt') {
   if ($session) { $a += " -s $session" }
 } elseif ($Ai -eq 'claude') {
   # Claude gets file tools only, kept to this folder: no commands, no web, no connectors, none of your own settings.
-  $a = '-p --output-format json --restricted --strict-mcp-config --setting-sources "" --tools "Read,Write,Edit,Glob,Grep" --permission-mode acceptEdits'
+  $a = '-p --output-format json --restricted --strict-mcp-config --setting-sources "" --tools "Read,Write,Edit,Glob,Grep" --allowedTools "Write,Edit" --permission-mode acceptEdits'
   if ($Judge) { $a = '-p --output-format json --model sonnet --restricted --strict-mcp-config --setting-sources "" --tools "" --disable-slash-commands --permission-mode dontAsk --no-session-persistence' }
   if ($session) { $a += " --resume $session" }
 } elseif ($Ai -eq 'gemini') {
@@ -194,7 +194,9 @@ foreach ($l in $lines) {
   if ($e.sessionID) { $sid = $e.sessionID }
   if ($e.type -eq 'text' -and $e.part.text) { [void]$text.Add($e.part.text) }
   if ($e.type -eq 'step_finish' -and $e.part.tokens) { $in += $e.part.tokens.input + $e.part.tokens.cache.read; $cached += $e.part.tokens.cache.read; $outT += $e.part.tokens.output + $e.part.tokens.reasoning; $msgs++ }
-  if ($Ai -eq 'claude') { if ($e.session_id) { $sid = $e.session_id }; if ($e.is_error) { $problem = [string]$e.result + ' ' + [string]$e.subtype } elseif ($e.result) { [void]$text.Add([string]$e.result) }; $msgs = [int]$e.num_turns
+  if ($Ai -eq 'claude') { if ($e.session_id) { $sid = $e.session_id }; if ($e.is_error) { $problem = [string]$e.result + ' ' + [string]$e.subtype } elseif ($e.result) { [void]$text.Add([string]$e.result) }
+    foreach ($d in @($e.permission_denials)) { if ($d -and ([string]$d.tool_input.file_path).StartsWith($jobDir + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { $problem = "Blocked: $($d.tool_name) $($d.tool_input.file_path)" } }
+    $msgs = [int]$e.num_turns
     if ($e.usage) { $cached = [long]$e.usage.cache_read_input_tokens; $in = [long]$e.usage.input_tokens + [long]$e.usage.cache_creation_input_tokens + $cached; $outT = [long]$e.usage.output_tokens } }
   if ($Ai -eq 'gemini') { if ($e.conversation_id) { $sid = $e.conversation_id }; if ($e.error -or ($e.status -and $e.status -ne 'SUCCESS')) { $problem = [string]$e.status + ' ' + ($e.error | ConvertTo-Json -Compress -Depth 4) }; if ($e.response) { [void]$text.Add([string]$e.response) }; $msgs = [int]$e.num_turns
     if ($e.usage) { $cached = [long]$e.usage.cache_read_tokens; $outT = [long]$e.usage.output_tokens + [long]$e.usage.thinking_tokens; $in = [math]::Max(0, [long]$e.usage.total_tokens - $outT) } }

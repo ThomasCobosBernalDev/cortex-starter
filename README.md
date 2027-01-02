@@ -195,7 +195,7 @@ The [widget steps are here](EXTRAS.md#4-the-cortex-widget-on-your-iphone).
 
 **My plan doesn't show a button from the guide.** Plans and menus change often. Send your AI a screenshot, or start with another AI you have.
 
-**How new is this?** New. The database and the dashboard are tested. The Windows scripts run on a real laptop, but their newest parts were only tested with stand-in programs, and not every AI plan was tried. If something breaks, tell your AI what you see, or open an [issue](https://github.com/ThomasCobosBernalDev/cortex-starter/issues).
+**How new is this?** New. The database and the dashboard are tested. The Windows scripts run on a real laptop, but their newest parts were only tested with stand-in programs. On a Mac, real jobs for Claude, Gemini and DeepSeek and a real video worked, but the full setup line has not been run on a fresh Mac yet. Not every AI plan was tried. If something breaks, tell your AI what you see, or open an [issue](https://github.com/ThomasCobosBernalDev/cortex-starter/issues).
 
 ---
 

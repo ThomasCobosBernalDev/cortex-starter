@@ -162,7 +162,7 @@ def command(ai, folder, prompt_file, last, sid, mins, tools):
         flags = ['-p', '--output-format', 'json', '--restricted', '--strict-mcp-config']
         if not tools:  # no tools, no connectors, no hooks, nothing saved
             return [exe] + flags + ['--model', 'sonnet', '--tools', '', '--safe-mode', '--disable-slash-commands', '--no-chrome', '--permission-mode', 'dontAsk', '--no-session-persistence'], prompt_file
-        return [exe] + flags + ['--setting-sources', '', '--tools', 'Read,Write,Edit,Glob,Grep', '--permission-mode', 'acceptEdits'] + (['--resume', sid] if sid else []), prompt_file
+        return [exe] + flags + ['--setting-sources', '', '--tools', 'Read,Write,Edit,Glob,Grep', '--allowedTools', 'Write,Edit', '--permission-mode', 'acceptEdits'] + (['--resume', sid] if sid else []), prompt_file
     if ai == 'deepseek':
         state = os.path.join(DEEP_STATE, re.sub(r'[^A-Za-z0-9-]', '_', os.path.relpath(folder, ROOT)))
         os.makedirs(state, exist_ok=True)
@@ -244,13 +244,18 @@ def read_answer(ai, out, last):
     return (ans or '').strip(), sid, ok, t
 
 
-def blocked(ai, out):
-    """What Gemini or Grok was refused, in a few words, or ''."""
+def blocked(ai, out, folder):
+    """What the AI was refused, in a few words, or ''. For Claude only files in its own job folder count: a refusal outside it is the lock doing its work."""
     found = []
     try:
         if ai == 'gemini':
             for a in json.loads(out[out.index('{'):]).get('denied_actions') or []:
                 found.append(' '.join(str(a[k]) for k in ('display_name', 'action', 'target') if a.get(k)) if isinstance(a, dict) else str(a))
+        elif ai == 'claude':
+            for a in json.loads(out[out.index('{'):]).get('permission_denials') or []:
+                f = str((a.get('tool_input') or {}).get('file_path') or '')
+                if os.path.realpath(os.path.join(folder, f)).startswith(os.path.realpath(folder) + os.sep):
+                    found.append('%s %s' % (a.get('tool_name'), f))
         elif ai == 'grok':
             for x in rows(out):
                 m = x.get('message')
@@ -309,10 +314,10 @@ def run_ai(ai, text, folder, logs, sid=None, mins=60, tools=True, started=None):
         state, note = 'limit', 'This AI is at its limit.'
     else:
         state, note = 'failed', 'It ended with an error (code %s). %s' % (p.returncode, err.strip()[-500:])
-    what = blocked(ai, out)
+    what = blocked(ai, out, folder)
     if what and state != 'limit':
         note = ('Blocked: ' + what + '. ' + note).strip()
-        state = 'failed' if ai == 'grok' or not ans else state
+        state = 'failed' if ai in ('grok', 'claude') or not ans else state
     return state, ans, note, sid2, tokens
 
 
