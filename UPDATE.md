@@ -1,6 +1,6 @@
 # Update a Cortex that is already set up
 
-Cortex doesn't update itself, because your copy is yours alone. Updating keeps all your data. Paste this into your **Cortex** project, in the AI that set it up:
+Your copy is yours alone, so nobody can change it from outside. You say when it updates, or you let your own AI do it every week (step 6). Updating keeps all your data. Paste this into your **Cortex** project, in the AI that set it up:
 
 ```
 Update my Cortex. Read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/UPDATE.md and follow it. Do everything you can yourself, and give me one click at a time for the rest.
@@ -51,13 +51,22 @@ When I say "update my Cortex", read https://raw.githubusercontent.com/ThomasCobo
 ```
 
 ### 6. Finish
-Tell them in a few lines what is new, what you checked and what you didn't. Offer once: a weekly scheduled task, if their plan has those, that only compares `kit_version` with the VERSION file and tells them when there is an update. It must not install anything by itself.
+Tell them in a few lines what is new, what you checked and what you didn't. Then offer automatic updates once, in plain words, and let them choose:
+- **Install by itself:** a weekly scheduled task in their AI, if their plan has those, with the text below.
+- **Only tell me:** the same task, but it stops after step 1 and says an update is there.
+- **No:** they say "update my Cortex" when they want it.
+
+```
+Check my Cortex for updates. Compare kit_version in mc.config on my Supabase project named cortex with https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/VERSION . If they are the same, stop and say nothing. If there is a newer one, read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/UPDATE.md and do the parts you can do alone: the small files in updates/ and the dashboard. Read each file first. Stop and ask me if it deletes data, sends data anywhere, needs a password, or would replace something I changed. Then tell me in two lines what is new and if there is anything I have to click.
+```
+
+Turn it on only after a clear yes, and tell them how to switch it off.
 
 ## What changed
 
 ### 2027-01-02
 - **AI team takes the initiative:** new rules in `ai-team.md`, so your main AI keeps the other AIs busy without being asked, solves half-finished jobs itself, and calls jobs by a plain name. (`updates/2027-01-02.sql`)
-- **Updates:** this page, and "update my Cortex".
+- **Updates:** this page, "update my Cortex", and weekly automatic updates if you want them.
 
 ### 2027-01-01
 - Bug fixes from three full checks: faster search, notes keep their title and shelf, safer job line, correct reset dates around New Year. (whole `setup.sql`, the dashboard, and the Windows line)
