@@ -11,7 +11,7 @@ An AI that should get no jobs on this Mac: put its name on a line in Cortex/ai-o
 import base64, glob, json, os, re, shutil, signal, stat, subprocess, sys, tempfile, threading, time
 import urllib.error, urllib.request
 
-KIT = '2027-01-02-5'  # version of this script
+KIT = '2027-01-02-7'  # version of this script
 HOME = os.path.expanduser('~')
 DIR = os.path.join(HOME, 'Cortex')
 ROOT = os.path.join(DIR, 'AI Jobs')
@@ -645,6 +645,42 @@ def links_ready():
     return os.path.exists(LINKS) and subprocess.run([sys.executable, LINKS, '--ready'], env=ENV).returncode == 0
 
 
+SECRET = re.compile(r'(?i)(bearer\s+\S+|(?:token|key|password|passwd|secret)["\']?\s*[=:]\s*\S+|[\w.+-]+@[\w-]+\.[\w.]+|(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,})')
+
+
+def say(x, deep=0):
+    """The words in one event of an AI: what it said, or the command it runs."""
+    if isinstance(x, str):
+        return x
+    if isinstance(x, list):
+        return next((t for t in (say(y, deep + 1) for y in reversed(x)) if t), '') if deep < 6 else ''
+    if isinstance(x, dict) and deep < 6:
+        for k in ('text', 'command', 'result', 'item', 'part', 'message', 'content', 'state', 'input', 'title', 'tool', 'name'):
+            t = say(x[k], deep + 1) if x.get(k) else ''
+            if t.strip():
+                return t
+    return ''
+
+
+def seen_now(ids):
+    """When each running job last wrote something, and what. An AI that only answers at the end is left out."""
+    got = {}
+    for i in ids:
+        try:
+            fo = os.path.join(TMP, str(i), 'out.txt')
+            s = os.stat(fo)
+            if not s.st_size:
+                continue
+            with open(fo, 'rb') as f:
+                f.seek(max(0, s.st_size - 200000))
+                tail = f.read().decode('utf8', 'replace')
+            line = next((t for t in (say(e) for e in reversed(rows(tail))) if t.strip()), '')
+            got[str(i)] = {'at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(s.st_mtime)), 'line': SECRET.sub('[hidden]', ' '.join(line.split())[:1000])[:160]}
+        except Exception:
+            pass
+    return got
+
+
 def quit_all(*_):
     for p in [judging['p']] + list(running.values()):
         if p:
@@ -728,7 +764,7 @@ def main():
             on = [a for a in signed if signed[a] is not False and a not in off]
             if once and asked and not ids and not judging['on']:
                 return
-            got = call('next', {'kit': KIT, 'running': ids, 'have': on, 'signed_out': [a for a in signed if signed[a] is False and a not in off], 'can': can, 'judges': [a for a in on if a != 'deepseek'], 'judge': not judging['on'] and not (once and asked)}) if not (once and asked) else {'ok': True}
+            got = call('next', {'kit': KIT, 'seen': seen_now(ids), 'running': ids, 'have': on, 'signed_out': [a for a in signed if signed[a] is False and a not in off], 'can': can, 'judges': [a for a in on if a != 'deepseek'], 'judge': not judging['on'] and not (once and asked)}) if not (once and asked) else {'ok': True}
             asked = True
             if not got.get('ok'):
                 log('Cortex said no: %s' % got.get('error'))

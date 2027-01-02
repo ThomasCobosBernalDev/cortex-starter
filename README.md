@@ -134,13 +134,14 @@ Every dot is a note, every line is a real connection, and each color is a projec
 
 ![Galaxy Globe](docs/brain-globe.jpg)
 
-Seven looks, one tap apart:
+Eight looks, one tap apart:
 
 | | |
 |---|---|
 | ![Blue Brain](docs/brain-blue.jpg) **Blue Brain** | ![Black Hole](docs/brain-hole.jpg) **Black Hole** |
 | ![DNA](docs/brain-dna.jpg) **DNA** | ![Purple Nebula](docs/brain-nebula.jpg) **Purple Nebula** |
 | ![Topic Bloom](docs/brain-bloom.jpg) **Topic Bloom** | ![X-ray Brain](docs/brain-xray.jpg) **X-ray Brain** |
+| ![The Table](docs/brain-table.jpg) **The Table** | |
 
 ### See how each project works, step by step
 
@@ -160,7 +161,7 @@ Open a project and its map shows every step, where it branches, what is running 
 
 ### Every job, and every link you want your AIs to see
 
-**Jobs** shows what each AI was asked, its answer and where the files are. When a job stops early, your main AI looks at it by itself and sends it back, or gives it to another AI. **Saved** keeps links and videos. One of your AIs reads them within minutes, with the transcript, still pictures and comments where a site allows it, and sorts them by project.
+**Jobs** is a board of what is in line, being worked on, being checked and done. A second AI checks every finished job. Tap a job for its story, its answer and where the files are. One that goes quiet turns orange. When a job stops early, your main AI looks at it by itself and sends it back, or gives it to another AI. **Saved** keeps links and videos. One of your AIs reads them within minutes, with the transcript, still pictures and comments where a site allows it, and sorts them by project.
 
 | | |
 |---|---|

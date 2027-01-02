@@ -67,6 +67,14 @@ No. Your projects read the rules and the latest state from your Cortex at the st
 
 ## What changed
 
+### 2027-01-02-7
+- **A second AI checks every finished job.** A different AI reads the work and tries to prove it wrong. If it finds a real problem, your main AI sends the job back by itself. It needs two AIs on the team and uses a little of their limits (30 small checks a day at most). Switch it off with `select mc.checks_on(false);`
+- **Jobs has a board:** In line, Working, Checking, Needs you, Done. Tap a job for its story: who did what, how long it took, and when it was sent back.
+- **A job that goes quiet turns orange** after 5 minutes without a sign, with the last thing the AI said. An AI that only answers at the end (Gemini, and Claude in the job line) is never marked.
+- **New Brain look, the Table:** each project is a patch of dots on a round table, and a line of light shows where the work is.
+- **Your year of AI work** on the Usage page, one square per day, for every AI.
+- (the whole `setup.sql`, the dashboard, and the line for the computer.)
+
 ### 2027-01-02-6
 - **A safer web page.** A phone or browser paired with your Cortex can now use only what the dashboard's own screens and buttons need. It can no longer rewrite or delete your notes, switch AIs off or log earnings.
 - A paired device can still read your Cortex and make an address for another AI, so if you lose one, ask your AI to run `select mc.page_list();`, take it away with `select mc.page_off(NUMBER);` and check your AI addresses.

@@ -8,7 +8,7 @@
 # Teach the AIs here to step in when your main AI is out of usage:  ... -File cortex-jobs.ps1 -Rules Claude
 # Works with the PowerShell that comes with Windows (5.1). Keep this file plain ASCII.
 param([switch]$Install, [switch]$Uninstall, [switch]$Once, [string]$Rules)
-$kit = '2027-01-02-5'  # version of this script
+$kit = '2027-01-02-7'  # version of this script
 $ErrorActionPreference = 'Stop'
 # The AIs never get a key from your environment: an API key could cost real money.
 foreach ($n in @([Environment]::GetEnvironmentVariables().Keys)) { if ($n -match '(KEY|TOKEN|SECRET|PASSWORD)') { [Environment]::SetEnvironmentVariable($n, $null) } }
@@ -211,6 +211,32 @@ function Get-Takeover {
 $fixSeen = @{}; $takenAt = [datetime]::MinValue
 $judge = $null; $asked = $false; $signed = @{}; $signedAt = [datetime]::MinValue
 $shell = (Get-Process -Id $PID).Path
+# What one event of an AI says: its words, or the command it runs.
+function Say($x, [int]$deep) {
+  if ($x -is [string]) { return $x }
+  if ($null -eq $x -or $deep -gt 5) { return '' }
+  if ($x -is [array]) { for ($i = $x.Count - 1; $i -ge 0; $i--) { $t = Say $x[$i] ($deep + 1); if ($t) { return $t } }; return '' }
+  if ($x -is [psobject]) { foreach ($k in 'text', 'command', 'result', 'item', 'part', 'message', 'content', 'state', 'input', 'title', 'tool', 'name') { $v = $x.PSObject.Properties[$k]; if ($v -and $v.Value) { $t = Say $v.Value ($deep + 1); if ($t -and $t.Trim()) { return $t } } } }
+  return ''
+}
+# When each running job last wrote something, and what. An AI that only answers at the end is left out.
+function Seen-Now {
+  $got = @{}
+  foreach ($id in @($running.Keys)) {
+    try {
+      $j = $running[$id]; $f = Get-Item -LiteralPath (Join-Path $dir "AI Jobs/$($j.project)/$($j.job)/log.jsonl") -ErrorAction Stop; $f.Refresh()
+      if (-not $f.Length -or $f.LastWriteTime -lt $j.at) { continue }
+      $line = ''; $tail = @(Get-Content -LiteralPath $f.FullName -Tail 12 -Encoding UTF8 -ErrorAction Stop)
+      for ($i = $tail.Count - 1; $i -ge 0 -and -not $line; $i--) { try { $line = [string](Say ($tail[$i] | ConvertFrom-Json) 0) } catch { } }
+      $line = ($line -replace '\s+', ' ').Trim(); if ($line.Length -gt 1000) { $line = $line.Substring(0, 1000) }
+      $line = $line -replace '(?i)(bearer\s+\S+|(token|key|password|passwd|secret)["'']?\s*[=:]\s*\S+|[\w.+-]+@[\w-]+\.[\w.]+|(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,})', '[hidden]'
+      if ($line.Length -gt 160) { $line = $line.Substring(0, 160) }
+      $got[[string]$id] = @{ at = $f.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ssZ'); line = $line }
+    } catch { }
+  }
+  return $got
+}
+
 $running = @{}; $waiting = New-Object Collections.ArrayList
 Log 'started'
 $mine = (Get-Item -LiteralPath $PSCommandPath).LastWriteTimeUtc
@@ -273,7 +299,7 @@ while ($true) {
     }
     if ($Once -and $asked) { if ($running.Count -or $judge) { Start-Sleep -Seconds 1; continue }; if (-not $waiting.Count) { break } }
     $asked = $true
-    $r = Ask-Cortex 'next' @{ kit = $kit; signed_out = $out; can = @($can); judges = @($have | Where-Object { $_ -ne 'deepseek' }); judge = (-not $judge); running = @(@($running.Keys) + @($waiting | ForEach-Object { $_.id }) | ForEach-Object { [long]$_ }); have = $have }
+    $r = Ask-Cortex 'next' @{ kit = $kit; seen = (Seen-Now); signed_out = $out; can = @($can); judges = @($have | Where-Object { $_ -ne 'deepseek' }); judge = (-not $judge); running = @(@($running.Keys) + @($waiting | ForEach-Object { $_.id }) | ForEach-Object { [long]$_ }); have = $have }
     if (-not $r.ok) { Log "Cortex said no: $($r.error)" }
     if ($r.judge -and $r.judge.id -and -not $judge) {
       $text = [string]$r.judge.prompt; if ($text.Contains('{{PROJECT FILES}}')) { $text = $text.Replace('{{PROJECT FILES}}', (Project-Files ([string]$r.judge.project))) }

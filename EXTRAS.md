@@ -26,7 +26,7 @@ Give me the link that connects the Cortex web page to my Supabase project named 
 Lost the phone? Tell your AI: "Show mc.page_list() and turn off my phone."
 
 ## Already in the starter
-Overview, Brain (galaxy, seven looks, tour, time-lapse, Ask button), Projects, project boards, AI usage and pace, project priority, Computers, Automations, Artifacts, Activity, shared memory, the job line, and the AI team rules.
+Overview, Brain (galaxy, eight looks, tour, time-lapse, Ask button), Projects, project boards, AI usage and pace, project priority, Computers, Automations, Artifacts, Activity, shared memory, the job line, and the AI team rules.
 
 ## 1. Check your computer from your phone
 Nothing to install. Open your Cortex on your phone (in the Claude app under **Artifacts**, or the web page), then **Computers**. It needs the computer helper from the setup, and the computer must be on.
