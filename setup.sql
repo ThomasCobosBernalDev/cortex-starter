@@ -2806,9 +2806,9 @@ language sql stable security definer set search_path = 'mc', 'public' set enable
 create or replace function mc.cortex_view_light() returns jsonb
 language sql stable security definer set search_path = '' as $$
 select jsonb_build_object('now', now(),
- 'files', (select coalesce(jsonb_agg(jsonb_build_object('p',path,'s',shelf,'u',updated_at,'h',left(substring(content from '(?n)^#\s+(.+)$'),120)) order by path),'[]'::jsonb) from mc.vault where path not like 'work/%' and path not like 'rules/%'),
- 'groups', (select coalesce(jsonb_agg(g order by g->>'k'),'[]'::jsonb) from (select jsonb_build_object('k', split_part(path,'/',1)||'/'||split_part(path,'/',2), 'n', count(*), 'u', max(updated_at), 'b', sum(length(content))) g from mc.vault where path like 'work/%' or path like 'rules/%' group by split_part(path,'/',1), split_part(path,'/',2)) x),
- 'total', (select count(*) from mc.vault), 'bytes', (select coalesce(sum(length(content)),0) from mc.vault), 'last', (select max(updated_at) from mc.vault), 'helper', null, 'folders', null) $$;
+ 'files', (select coalesce(jsonb_agg(jsonb_build_object('p',path,'s',shelf,'u',updated_at,'h',left(substring(left(content,4000) from '(?n)^#\s+(.+)$'),120)) order by path),'[]'::jsonb) from mc.vault where path not like 'work/%' and path not like 'rules/%'),
+ 'groups', (select coalesce(jsonb_agg(g order by g->>'k'),'[]'::jsonb) from (select jsonb_build_object('k', split_part(path,'/',1)||'/'||split_part(path,'/',2), 'n', count(*), 'u', max(updated_at), 'b', sum(octet_length(content))) g from mc.vault where path like 'work/%' or path like 'rules/%' group by split_part(path,'/',1), split_part(path,'/',2)) x),
+ 'total', (select count(*) from mc.vault), 'bytes', (select coalesce(sum(octet_length(content)),0) from mc.vault), 'last', (select max(updated_at) from mc.vault), 'helper', null, 'folders', null) $$;
 
 do $$ declare t text; begin
   for t in select tablename from pg_tables where schemaname = 'mc' loop
@@ -2939,7 +2939,7 @@ begin
   return mc.ai_short(v_new) || ' is your main AI now. ai-team.md was changed by hand, so it was left as it is' || case when v_new = v_old then '.' else ': change the manager''s name in it from ' || mc.ai_short(v_old) || ' to ' || mc.ai_short(v_new) || '.' end || v_note;
 end $$;
 -- Which version of the kit this is (UPDATE.md reads it), and the oldest computer programs that work with it.
-insert into mc.config (k, v) values ('kit_version', '2027-01-02-9'), ('programs_version', '2027-01-02-9') on conflict (k) do update set v = excluded.v;
+insert into mc.config (k, v) values ('kit_version', '2027-01-02-10'), ('programs_version', '2027-01-02-9') on conflict (k) do update set v = excluded.v;
 -- The team rules: written once. In an older Cortex only the sentences that changed are replaced, everything you changed yourself stays.
 do $seed$ declare v text; o text; r text[]; m text := mc.ai_short(mc.main_ai()); n text := $t$## Take the initiative
 No AI with room left should sit idle while a project can still get better, and the owner should never have to say "use the other AIs".

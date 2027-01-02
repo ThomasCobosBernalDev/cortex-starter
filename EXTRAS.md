@@ -25,6 +25,33 @@ Give me the link that connects the Cortex web page to my Supabase project named 
 
 Lost the phone? Tell your AI: "Show mc.page_list() and turn off my phone."
 
+## Your dashboard on your phone, from your own computer
+The private way: your own computer shows Cortex to your phone, like a small website that only your devices can open. It fills the whole screen and has an icon. The page is never on the public internet, and the database key stays on the computer.
+
+It needs a computer that stays on, and [Tailscale](https://tailscale.com/download) (free for personal use) on the computer and on the phone, signed in with the same account. It was tried on a Mac. On Windows it is new, so have your AI check each step.
+
+```
+Set up my private Cortex phone app on this computer. Read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/EXTRAS.md, the part "For your AI: the private phone app", and follow it. Show me what you are about to do first.
+```
+
+1. On the phone, turn on Tailscale and open the address your AI gives you, in Safari or Chrome.
+2. Add it to the Home Screen **first**: **Share**, then **Add to Home Screen**. On Android: the **three dots**, then **Add to Home screen**.
+3. Open the new icon. It asks for a code.
+4. On the computer, run `python3 ~/CortexPhone/server.py pair` in Terminal (Windows: `python "$env:USERPROFILE\CortexPhone\server.py" pair` in PowerShell) and type that code on the phone. It works once, for 10 minutes.
+
+Lost the phone? Run the same line with `off all` in place of `pair`, and remove the phone from your [Tailscale devices](https://login.tailscale.com/admin/machines).
+
+### For your AI: the private phone app
+1. Read `phone/server.py` in this repo before you run it. Make the folder `CortexPhone` in the home folder (on a Mac with mode 700). Put in `phone/server.py`, `phone/pair.html`, `phone/icon.png`, the folder `wp`, and `index.html` renamed to `cortex.html`.
+2. Pick a free port for the address, like 8444. In that folder run `python3 server.py setup https://PROJECT_ID.supabase.co PUBLISHABLE_KEY 8444` with the **publishable** key. It makes `private/config.json` and prints a fingerprint. Never show or copy that file.
+3. In Supabase run `select mc.page_pair('FINGERPRINT', 'Phone app on my computer');`
+4. Keep it running. Mac: fill in the python3 path and the folder in `phone/com.cortex.phone.plist`, save it in `~/Library/LaunchAgents`, and run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.cortex.phone.plist`. Restart: `launchctl kickstart -k gui/$(id -u)/com.cortex.phone`. Windows: a scheduled task that starts `pythonw server.py` in that folder when they sign in.
+5. Run `tailscale serve --bg --https=8444 http://127.0.0.1:8720`. Use **serve**, never **funnel**: funnel puts it on the public internet. `tailscale serve status` must say tailnet only.
+6. Check before the phone connects: the address shows **Pair this phone** and nothing else, `/private/config.json` doesn't open, and `http://127.0.0.1:8720` says **Not allowed**.
+7. Only the owner's own Tailscale account gets in. People they share the computer with are refused.
+
+To remove it: `tailscale serve --https=8444 off`, `launchctl bootout gui/$(id -u)/com.cortex.phone`, take its key away with `select * from mc.page_list();` and `select mc.page_off(NUMBER);`, and delete the folder.
+
 ## Already in the starter
 Overview, Brain (galaxy, eight looks, tour, time-lapse, Ask button), Projects, project boards, AI usage and pace, project priority, Computers, Automations, Artifacts, Activity, shared memory, the job line, and the AI team rules.
 

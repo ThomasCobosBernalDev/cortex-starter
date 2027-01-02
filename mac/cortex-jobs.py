@@ -32,7 +32,7 @@ DEEP_STATE = os.path.join(TMP, 'deepseek-state')
 NO_FILE = re.compile(r'(^\.env|\.env$|passcode|password|passwd|secret|credential|token|\.pem$|\.p12$|\.key$|\.pfx$|\.kdbx$|id_rsa|id_ed25519|auth\.json|cookies|wallet)', re.I)
 # Private places no job may read. The programs' own sandboxes enforce this.
 PRIVATE = [HOME + '/' + x for x in (
-    'Cortex/helper.conf', '.ssh', '.aws', '.netrc', '.codex', '.grok', '.gemini', '.claude', '.claude.json', '.cursor',
+    'Cortex/helper.conf', '.ssh', '.aws', '.netrc', '.codex', '.grok', '.gemini', '.claude', '.claude.json', '.cursor', '.config', 'CortexPhone/private',
     'Library/Keychains', 'Library/Cookies', 'Library/Messages', 'Library/Mail', 'Library/Safari', 'Library/Containers/com.apple.Safari',
     'Library/Application Support/Google', 'Library/Application Support/Firefox', 'Library/Application Support/BraveSoftware',
     'Library/Application Support/Microsoft Edge', 'Library/Application Support/Arc', 'Library/Application Support/Chromium',
@@ -817,9 +817,12 @@ def install():
         if os.path.exists(sandbox):
             with open(sandbox) as f:
                 old = f.read()
-        if '[profiles.cortexjobs]' not in old:
-            with open(sandbox, 'a') as f:
-                f.write('\n# Used by Cortex jobs\n[profiles.cortexjobs]\nextends = "workspace"\ndeny = [\n%s]\n' % ''.join('  %s,\n' % json.dumps(x) for x in PRIVATE if not x.endswith('/.grok')))
+        part = '\n# Used by Cortex jobs\n[profiles.cortexjobs]\nextends = "workspace"\ndeny = [\n%s]\n' % ''.join('  %s,\n' % json.dumps(x) for x in PRIVATE if not x.endswith('/.grok'))
+        made = re.compile(r'\n# Used by Cortex jobs\n\[profiles\.cortexjobs\]\nextends = "workspace"\ndeny = \[\n(?:  .*\n)*\]\n')
+        new = made.sub(lambda m: part, old) if made.search(old) else old if '[profiles.cortexjobs]' in old else old + part
+        if new != old:  # an older list gets the new places too; a list you changed by hand stays
+            with open(sandbox, 'w') as f:
+                f.write(new)
     os.makedirs(os.path.dirname(PLIST), exist_ok=True)
     out = os.path.join(DIR, 'job-runner-errors.txt')
     with open(PLIST, 'w') as f:

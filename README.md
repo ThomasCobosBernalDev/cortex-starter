@@ -178,7 +178,7 @@ Colors, wallpapers of Rome, cities, castles and nature, and a Glass slider that 
 
 ## On your phone
 
-Open the web page on any iPhone or Android, pair it once, and add it to your Home Screen: [steps](EXTRAS.md#your-dashboard-on-any-phone).
+Open the web page on any iPhone or Android, pair it once, and add it to your Home Screen: [steps](EXTRAS.md#your-dashboard-on-any-phone). Want it private, shown only by your own computer? [That way](EXTRAS.md#your-dashboard-on-your-phone-from-your-own-computer).
 
 With Claude on an iPhone you also get a widget:
 
@@ -275,6 +275,7 @@ ChatGPT Free and Go: OpenAI's pricing page lists Codex in the desktop app only, 
 - `rules/stand-in.md`: what the other AIs on your computer read when you ask them to step in.
 - `windows/`: the AI team kit, job line and computer helper for Windows.
 - `mac/` and `helper/cortex-helper.sh`: the same for a Mac.
+- `phone/`: the private phone app, shown by your own computer.
 - `links/`: what opens saved links and videos.
 
 ## Start over

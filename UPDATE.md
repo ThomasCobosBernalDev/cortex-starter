@@ -32,6 +32,8 @@ They paste the whole `setup.sql` once. It is the same for every older version, s
 ### 3. The dashboard
 **They open it as the web page** (an address that ends in `github.io/cortex-starter/`): it is always the newest version. They only reload the page.
 
+**Their own computer shows it on their phone** (a folder `CortexPhone`): save the newest `index.html` as `CortexPhone/cortex.html`, and copy the newest `phone/server.py`, `phone/pair.html` and the folder `wp` over the old ones. Never touch `CortexPhone/private`. Then restart it (EXTRAS.md has the command).
+
 **They open it inside Claude:** a copy made with **Make your own** or **Duplicate** stays at the version it was copied from, and is often called "Cortex starter copy". Update that same copy, so its link and its phone bookmark stay:
 1. Find it with your artifact tools: their own artifact named "Cortex", "Cortex starter copy" or similar. If there are several, ask which one they open. Never update one that belongs to someone else.
 2. If you or they changed the page itself, say so first, because the new page replaces it. Changes to projects, names and data are in the database and stay.
@@ -61,6 +63,12 @@ If they still have a weekly task in their AI that looks for updates, they can tu
 No. Your projects read the rules and the latest state from your Cortex at the start of each task, so a change in the database reaches all of them by itself. A chat that is open right now sees it the next time it looks. The texts you pasted into your projects and settings stay as they are, unless a version below says to paste something again. None of them says that so far.
 
 ## What changed
+
+### 2027-01-02-10
+- **Cortex as a full-page phone app that stays private.** Your own computer can show your dashboard on your phone through Tailscale, so the page isn't on the public internet and your phone holds no database key. Steps: [EXTRAS.md](EXTRAS.md#your-dashboard-on-your-phone-from-your-own-computer). Optional.
+- **The file list opens fast again,** also with thousands of notes.
+- **AI jobs on a Mac can't read two more private places:** the folder where many programs keep their keys (`.config`) and the phone app's key. You get this the next time you paste the computer line; no need to do it just for this.
+- (the whole `setup.sql` and the dashboard.)
 
 ### 2027-01-02-9
 - **Cortex looks for updates every day, without AI.** The program on your computer reads one line from GitHub once a day. When there is something new, the dashboard shows it with the text to copy. It never installs by itself. The weekly update task in your AI isn't needed any more. It needs the computer line once more.

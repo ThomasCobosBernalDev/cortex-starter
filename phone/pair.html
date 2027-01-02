@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cortex</title><!--HEAD--><meta name="color-scheme" content="dark"><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:#08080b}
+body{margin:0;min-height:100dvh;overflow:hidden;background:#08080b;color:#f4f3f8;font:400 17px/1.45 Inter,-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+/* slow light behind the glass */
+.sky{position:fixed;inset:-20%;pointer-events:none}
+.sky i{position:absolute;border-radius:50%;filter:blur(70px);animation:drift 18s ease-in-out infinite alternate}
+.sky i:nth-child(1){width:70vmax;height:46vmax;left:-6%;top:-8%;background:radial-gradient(closest-side,rgba(122,84,214,.42),transparent)}
+.sky i:nth-child(2){width:56vmax;height:44vmax;right:-14%;bottom:2%;background:radial-gradient(closest-side,rgba(86,66,168,.34),transparent);animation-delay:-9s}
+@keyframes drift{to{transform:translate3d(5%,6%,0) scale(1.1)}}
+/* starts near the top, so the keyboard never covers the code */
+main{position:relative;width:min(372px,100%);margin:0 auto;padding:calc(env(safe-area-inset-top) + 9dvh) 24px 24px;text-align:center;transition:padding .35s cubic-bezier(.2,.8,.2,1)}
+.czr{display:block;width:104px;height:104px;margin:0 auto 30px;transition:width .35s cubic-bezier(.2,.8,.2,1),height .35s cubic-bezier(.2,.8,.2,1),margin .35s cubic-bezier(.2,.8,.2,1)}
+.czr svg{width:100%;height:100%;display:block}
+h1{margin:0;font-size:34px;line-height:1.1;font-weight:600;letter-spacing:-.035em}
+p{margin:12px auto 0;max-width:280px;color:#aaa6b8;text-wrap:balance}
+.code{position:relative;display:grid;grid-template-columns:repeat(4,1fr) 12px repeat(4,1fr);gap:6px;margin:34px 0 0}
+.code b{display:grid;place-items:center;height:54px;border-radius:13px;font-size:23px;font-weight:600;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,rgba(255,255,255,.085),rgba(255,255,255,.03));box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.14);transition:box-shadow .18s,background .18s}
+.code b:nth-of-type(5){grid-column:6}
+.code b.on{background:linear-gradient(180deg,rgba(168,140,255,.2),rgba(168,140,255,.07));box-shadow:inset 0 0 0 1.5px #a98cff,0 0 26px rgba(140,104,255,.32)}
+.code b.on:empty:after{content:"";width:2px;height:24px;border-radius:2px;background:#cbbaff;animation:blink 1.05s steps(1) infinite}
+.code b:not(:empty) span{animation:drop .22s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes blink{50%{opacity:0}}@keyframes drop{from{opacity:0;transform:translateY(7px) scale(.8)}}
+#c{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;background:none;color:transparent;caret-color:transparent;font-size:16px;outline:0;text-transform:uppercase}
+#c::selection{background:transparent}
+#m{min-height:50px;margin:18px auto 0;font-size:15px;color:#aaa6b8}#m.bad{color:#ff9f92}
+.bad .code{animation:shake .38s}.bad .code b{box-shadow:inset 0 0 0 1.5px rgba(255,140,124,.75)}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.wait .code b{animation:wave 1.1s ease-in-out infinite}.wait .code b:nth-of-type(2){animation-delay:.07s}.wait .code b:nth-of-type(3){animation-delay:.14s}.wait .code b:nth-of-type(4){animation-delay:.21s}.wait .code b:nth-of-type(5){animation-delay:.28s}.wait .code b:nth-of-type(6){animation-delay:.35s}.wait .code b:nth-of-type(7){animation-delay:.42s}.wait .code b:nth-of-type(8){animation-delay:.49s}
+@keyframes wave{40%{transform:translateY(-4px)}}
+.done main{opacity:0;transform:scale(1.05);transition:opacity .45s,transform .45s}
+/* keyboard open: a smaller logo makes room */
+.typing main{padding-top:calc(env(safe-area-inset-top) + 22px)}.typing .czr{width:58px;height:58px;margin-bottom:18px}.typing .code{margin-top:22px}
+@media (max-height:640px){main{padding-top:calc(env(safe-area-inset-top) + 20px)}.czr{width:58px;height:58px;margin-bottom:16px}h1{font-size:28px}.code{margin-top:20px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.czr svg{overflow:visible}.czr .cz path{stroke-width:.4}
+.czr .f0{fill:#2f3d3a;stroke:#2f3d3a}.czr .f1{fill:#dfeae7;stroke:#dfeae7}.czr .f2,.czr .f11{fill:#44524f;stroke:#44524f}.czr .f3,.czr .f10{fill:#cad5d2;stroke:#cad5d2}.czr .f4{fill:#7c8986;stroke:#7c8986}.czr .f5{fill:#929e9b;stroke:#929e9b}.czr .f6{fill:#b9c5c2;stroke:#b9c5c2}.czr .f7{fill:#55625f;stroke:#55625f}.czr .f8{fill:#dee9e6;stroke:#dee9e6}.czr .f9{fill:#303e3b;stroke:#303e3b}.czr .f12{fill:#96a29f;stroke:#96a29f}.czr .f13{fill:#788582;stroke:#788582}
+.czr .cz g{transform-origin:50px 50px;animation:czr1 .5s cubic-bezier(.2,.9,.3,1) both}
+.czr .cz g:nth-child(2){animation-delay:0.06s}.czr .cz g:nth-child(3){animation-delay:0.12s}.czr .cz g:nth-child(4){animation-delay:0.18s}.czr .cz g:nth-child(5){animation-delay:0.24s}.czr .cz g:nth-child(6){animation-delay:0.30s}.czr .cz g:nth-child(7){animation-delay:0.36s}
+@keyframes czr1{from{opacity:0;transform:rotate(-38deg) scale(1.2)}}
+.czr .sh{fill:none;stroke:#fff;stroke-width:34;stroke-linejoin:round;animation:czs 7s 1s linear infinite both}
+.czr .s1{--l:26;--o:0;stroke-opacity:.28;stroke-dasharray:26 300}.czr .s2{--o:6;stroke-opacity:.5;stroke-dasharray:14 300}.czr .s3{--o:10.5;stroke-opacity:.95;stroke-dasharray:5 300}
+.czr .hz{--o:10;stroke:#d9fff3;stroke-width:24;stroke-linecap:round;stroke-opacity:.6;stroke-dasharray:6 300}
+@keyframes czs{0%{stroke-dashoffset:calc(28px - var(--o)*1px);animation-timing-function:cubic-bezier(.45,.05,.45,1)}19%,100%{stroke-dashoffset:calc(-102px - var(--o)*1px)}}
+.czr .gl{fill:#fff;opacity:0}.czr .g1{animation:czg1 7s 1s linear infinite both}.czr .g2{animation:czg2 7s 1s linear infinite both}
+@keyframes czg1{0%,6%,100%{opacity:0;transform:scale(0) rotate(0)}2.5%{opacity:1;transform:scale(1) rotate(20deg)}}
+@keyframes czg2{0%,14%,100%{opacity:0;transform:scale(0) rotate(-25deg)}18%{opacity:1;transform:scale(1) rotate(0)}26%{opacity:0;transform:scale(.1) rotate(35deg)}}
+@media (prefers-reduced-motion:reduce){.czr .cz g,.czr .sh,.czr .gl{animation:none!important}.czr .sh{stroke-opacity:0}}
+</style></head><body><div class="sky"><i></i><i></i></div><main>
+<span class="czr"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="prc"><path d="M92.3,77 63.4,92.5 28.1,92.5 5.7,67.6 9.3,32.4 36.6,7.5 71.8,7.5 97.7,23 69,30 53,30 37.8,42 36.2,58 49,70 65,70z"/></clipPath><filter id="prb" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="5"/></filter><filter id="prs" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter><filter id="prt" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".8"/></filter></defs><path class="sh hz" filter="url(#prb)" pathLength="100" d="M97.7,23 70.4,18.8 44.8,18.8 23.5,37.2 21,62.8 38.6,81.3 64.2,81.3 92.3,77"/><g class="cz"><g><path class="f0" d="M92.3,77 63.4,92.5 64.2,81.3 92.3,77z"/><path class="f1" d="M92.3,77 64.2,81.3 65,70 92.3,77z"/></g><g><path class="f2" d="M63.4,92.5 28.1,92.5 38.6,81.3 64.2,81.3z"/><path class="f3" d="M64.2,81.3 38.6,81.3 49,70 65,70z"/></g><g><path class="f4" d="M28.1,92.5 5.7,67.6 21,62.8 38.6,81.3z"/><path class="f5" d="M38.6,81.3 21,62.8 36.2,58 49,70z"/></g><g><path class="f6" d="M5.7,67.6 9.3,32.4 23.5,37.2 21,62.8z"/><path class="f7" d="M21,62.8 23.5,37.2 37.8,42 36.2,58z"/></g><g><path class="f8" d="M9.3,32.4 36.6,7.5 44.8,18.8 23.5,37.2z"/><path class="f9" d="M23.5,37.2 44.8,18.8 53,30 37.8,42z"/></g><g><path class="f10" d="M36.6,7.5 71.8,7.5 70.4,18.8 44.8,18.8z"/><path class="f11" d="M44.8,18.8 70.4,18.8 69,30 53,30z"/></g><g><path class="f12" d="M71.8,7.5 97.7,23 97.7,23 70.4,18.8z"/><path class="f13" d="M70.4,18.8 97.7,23 97.7,23 69,30z"/></g></g><g clip-path="url(#prc)"><g filter="url(#prs)"><path class="sh s1" pathLength="100" d="M97.7,23 70.4,18.8 44.8,18.8 23.5,37.2 21,62.8 38.6,81.3 64.2,81.3 92.3,77"/><path class="sh s2" pathLength="100" d="M97.7,23 70.4,18.8 44.8,18.8 23.5,37.2 21,62.8 38.6,81.3 64.2,81.3 92.3,77"/></g><path class="sh s3" filter="url(#prt)" pathLength="100" d="M97.7,23 70.4,18.8 44.8,18.8 23.5,37.2 21,62.8 38.6,81.3 64.2,81.3 92.3,77"/></g><path class="gl g1" style="transform-origin:97px 23.4px" d="M97,10.4L98.2,22.2 110,23.4 98.2,24.6 97,36.4 95.8,24.6 84,23.4 95.8,22.2z"/><path class="gl g2" style="transform-origin:92px 77px" d="M92,53L94.2,74.8 116,77 94.2,79.2 92,101 89.8,79.2 68,77 89.8,74.8z"/></svg></span><h1>Pair this phone</h1><p>Type the code from your computer.</p>
+<form id="f"><div class="code"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><input id="c" maxlength="20" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Pairing code, 8 letters and numbers"></div></form>
+<p id="m" role="status">It works for 10 minutes.</p></main>
+<script>(function(){
+  var f = document.getElementById("f"), c = document.getElementById("c"), m = document.getElementById("m"), B = document.body, box = f.querySelectorAll("b"), busy = false;
+  function draw(){
+    var v = c.value, at = document.activeElement === c ? Math.min(v.length, 7) : -1;
+    box.forEach(function(b, i){ var x = v[i] || ""; if (b.textContent !== x) { b.textContent = ""; if (x) { var s = document.createElement("span"); s.textContent = x; b.appendChild(s); } } b.classList.toggle("on", i === at && !busy); });
+  }
+  function say(t, bad){ m.textContent = t; m.classList.toggle("bad", !!bad); B.classList.toggle("bad", !!bad); }
+  function send(){
+    if (busy || c.value.length !== 8) return;
+    busy = true; c.readOnly = true; B.classList.add("wait"); say("Checking..."); draw();
+    fetch("/pair", {method:"POST", headers:{"Content-Type":"application/json", "X-Cortex":"1"}, body:JSON.stringify({code:c.value})}).then(function(r){ return r.json(); }).then(function(j){
+      if (j.ok) { say("Paired"); c.blur(); B.classList.add("done"); setTimeout(function(){ location.reload(); }, 450); return; }
+      again(j.error || "That didn't work. Try again.");
+    }).catch(function(){ again("No answer from your computer. Check that it's on and Tailscale is connected."); });
+  }
+  function again(t){ busy = false; c.readOnly = false; B.classList.remove("wait"); c.value = ""; say(t, true); draw(); }
+  c.addEventListener("input", function(){ var v = c.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); if (c.value !== v) c.value = v; if (v && m.classList.contains("bad")) say("It works for 10 minutes."); draw(); send(); });
+  c.addEventListener("focus", function(){ B.classList.add("typing"); draw(); });
+  c.addEventListener("blur", function(){ B.classList.remove("typing"); draw(); });
+  document.addEventListener("selectionchange", function(){ if (document.activeElement === c) c.setSelectionRange(c.value.length, c.value.length); });
+  f.addEventListener("submit", function(e){ e.preventDefault(); send(); });
+  // iPhones sometimes push the page up when the keyboard opens; everything already fits above it
+  if (window.visualViewport) visualViewport.addEventListener("resize", function(){ window.scrollTo(0, 0); });
+  draw();
+})();</script></body></html>
