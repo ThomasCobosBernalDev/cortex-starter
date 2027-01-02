@@ -57,6 +57,10 @@ Use one project or fifty. You make a new one by saying it: "Start a project for 
 3. **The dashboard shows it**, on your computer and your phone.
 4. **Every AI you connect reads the same memory**, so you can switch between them without starting over.
 
+## Already have it?
+
+Say "**update my Cortex**" in your Cortex project, or paste the box from [UPDATE.md](UPDATE.md). Your data stays. The web page version is always the newest by itself.
+
 ## Pick your main AI
 
 Your main AI is the one you talk to most. It sets everything up and becomes the manager of the others. You can change it later by asking.

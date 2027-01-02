@@ -50,7 +50,7 @@ There are two ways to open the same dashboard. On Claude Pro or higher use A. Ev
 **A. Inside Claude**
 1. Open https://claude.ai/artifact/Ej1x8dGjrTx34Y5cWhbAwe for them. They click **Make your own** (or **Duplicate**) at the top and confirm that it may use Supabase.
 2. Their copy finds the project named `cortex` by itself after they allow Supabase. If it still says **Demo data**: **Set up**, step 4, **Find my projects**, then **cortex**.
-3. Have them bookmark their copy. On their phone: the Claude app, **Artifacts**, their Cortex.
+3. Have them rename their copy to **Cortex** from the menu next to its name (or rename it with your artifact tools), and bookmark it. On their phone: the Claude app, **Artifacts**, their Cortex. A copy doesn't update by itself, see [UPDATE.md](https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/UPDATE.md).
 
 **B. As a web page, with any AI**
 1. Get the project ID and the **publishable** key with your Supabase tools. That key is made to be public. Never use or show a secret or service key.

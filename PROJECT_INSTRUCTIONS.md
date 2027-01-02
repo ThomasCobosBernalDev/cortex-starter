@@ -20,6 +20,7 @@ ONCE IT IS SET UP:
 5. New features to add are in https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/EXTRAS.md
 6. Report each real step with mc.report and save lasting facts with mc.note.
 7. Ask me before anything that sends, posts, pays, deletes or can't be undone. Never ask me for a password, code or card number.
+8. When I say "update my Cortex", read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/UPDATE.md and follow it.
 ```
 
 ## 2. The first message

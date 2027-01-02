@@ -1,0 +1,63 @@
+# Update a Cortex that is already set up
+
+Cortex doesn't update itself, because your copy is yours alone. Updating keeps all your data. Paste this into your **Cortex** project, in the AI that set it up:
+
+```
+Update my Cortex. Read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/UPDATE.md and follow it. Do everything you can yourself, and give me one click at a time for the rest.
+```
+
+Everything below is for your AI.
+
+---
+
+## Instructions for the AI
+
+Say what you find in plain words. Never ask for a password or show a secret key. Updating must not delete data or undo something the owner changed. Before you run any SQL from this repo, read it, and stop if it deletes data or sends it somewhere.
+
+### 1. See what is old
+Run this on their Supabase project named `cortex`:
+```sql
+select (select v from mc.config where k = 'kit_version') as kit_version,
+  coalesce((select 'enable_seqscan=off' = any(p.proconfig) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'mc' and p.proname = 'vault_search' limit 1), false) as has_jan_1_fixes;
+```
+The newest version is in https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/VERSION . What changed is at the bottom of this page. The page and the computer can still be old when the database is current, so check all three parts.
+
+### 2. The database
+- **`has_jan_1_fixes` is false:** they need the whole `setup.sql` once. It keeps their data. If you changed functions in schema `mc` yourself, save those first with `mc.vault_put`, because this refreshes them. Then:
+  1. They open https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/setup.sql , press **Ctrl + A**, then **Ctrl + C**.
+  2. They open `https://supabase.com/dashboard/project/PROJECT_ID/sql/new` (fill in the real project ID), click in the big empty box, press **Ctrl + V**, and click **Run**.
+- **Then, in every case:** run each file in `updates/` that is newer than their `kit_version`, oldest first (with no version, all of them). They are small, so run them yourself. They don't overwrite rules the owner changed. Now: https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/updates/2027-01-02.sql
+- Check: the query from step 1 shows the newest version and `true`, and `select mc.brief();` answers.
+
+### 3. The dashboard
+**They open it as the web page** (an address that ends in `github.io/cortex-starter/`): it is always the newest version. They only reload the page.
+
+**They open it inside Claude:** a copy made with **Make your own** or **Duplicate** stays at the version it was copied from, and is often called "Cortex starter copy". Update that same copy, so its link and its phone bookmark stay:
+1. Find it with your artifact tools: their own artifact named "Cortex", "Cortex starter copy" or similar. If there are several, ask which one they open. Never update one that belongs to someone else.
+2. If you or they changed the page itself, say so first, because the new page replaces it. Changes to projects, names and data are in the database and stay.
+3. Download https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/index.html to a file with a command, don't read it into the chat (it is over 1 MB).
+4. Publish that file as `index.html` to the **same** artifact, with the title **Cortex**. Change nothing else. Its Supabase permission stays as it is.
+5. Have them close and reopen it. If it shows **Demo data**: **Set up**, step 4, **Find my projects**, **cortex**.
+
+If you have no tools to publish artifacts, or can't download the file: they open https://claude.ai/artifact/Ej1x8dGjrTx34Y5cWhbAwe , click **Make your own** (or **Duplicate**), allow Supabase, and use the new copy from then on. Help them rename it to **Cortex** from the menu next to its name, and keep the old one until the new one shows their data.
+
+### 4. The computer (Windows)
+Needed when the computer was set up before January 2, 2027, or when a change below says so. Give them the line from START_HERE.md, step 4, with their project's address and **publishable** key filled in. They paste it in PowerShell. Pasting it again is safe: it keeps the pairing when it can, and scripts that were changed are saved in `Cortex\my-changes`. Look there afterwards and put back only what the new version doesn't already fix.
+
+### 5. The instructions in their projects
+Give them this line to add to the instructions of their Cortex project, if it isn't there yet:
+```
+When I say "update my Cortex", read https://raw.githubusercontent.com/ThomasCobosBernalDev/cortex-starter/main/UPDATE.md and follow it.
+```
+
+### 6. Finish
+Tell them in a few lines what is new, what you checked and what you didn't. Offer once: a weekly scheduled task, if their plan has those, that only compares `kit_version` with the VERSION file and tells them when there is an update. It must not install anything by itself.
+
+## What changed
+
+### 2027-01-02
+- **AI team takes the initiative:** new rules in `ai-team.md`, so your main AI keeps the other AIs busy without being asked, solves half-finished jobs itself, and calls jobs by a plain name. (`updates/2027-01-02.sql`)
+- **Updates:** this page, and "update my Cortex".
+
+### 2027-01-01
+- Bug fixes from three full checks: faster search, notes keep their title and shelf, safer job line, correct reset dates around New Year. (whole `setup.sql`, the dashboard, and the Windows line)

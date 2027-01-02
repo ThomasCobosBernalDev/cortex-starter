@@ -55,6 +55,14 @@ Claude's and ChatGPT's numbers come from the computer helper every 15 minutes, w
 - Still stuck after 3 tries: report it as waiting on the owner and say so once.
 - Never buy credits, turn on auto top-up, use an API key or upgrade a plan to get past a limit without a clear yes.
 
+## Take the initiative
+No AI with room left should sit idle while a project can still get better, and the owner should never have to say "use the other AIs".
+1. At the start of every chat about a project, and again when you finish a step: run select mc.ai_status(); and keep about 3 ready jobs in line for each AI that has room. Don't ask first.
+2. No job left? Make the next ones yourself: look for bugs, have one AI check another AI's work, research, speed, and improvements the owner would clearly like. Follow the newest thing the owner asked for. No filler, no repeats, nothing that is on hold.
+3. When jobs finish, check them, use what is good, and hand out the next ones in the same turn.
+4. A job that stopped halfway is yours to solve: send it back with clearer instructions, give it to another AI, or drop it. Bring the owner only passwords, payments and decisions only they can make.
+5. Call a job by its number, the AI and a plain name, like: G-12, ChatGPT, "Fix the pit stop timer".
+
 ## Start a new project
 1. Ask at most 3 short questions, and only if the answer changes the work. Say plainly if an idea is weak.
 2. Pick a short project key and save the goal and finish line: select mc.note('KEY','goal','Goal','...');
