@@ -37,7 +37,7 @@ The newest version is in https://raw.githubusercontent.com/ThomasCobosBernalDev/
 **They open it inside Claude:** a copy made with **Make your own** or **Duplicate** stays at the version it was copied from, and is often called "Cortex starter copy". Update that same copy, so its link and its phone bookmark stay:
 1. Find it with your artifact tools: their own artifact named "Cortex", "Cortex starter copy" or similar. If there are several, ask which one they open. Never update one that belongs to someone else.
 2. If you or they changed the page itself, say so first, because the new page replaces it. Changes to projects, names and data are in the database and stay.
-3. Download https://github.com/ThomasCobosBernalDev/cortex-starter/archive/refs/heads/main.zip with a command and unpack it. Don't read `index.html` into the chat (it is over 1 MB).
+3. Download https://github.com/ThomasCobosBernalDev/cortex-starter/archive/refs/heads/main.zip with a command and unpack it in your home folder, not in `/tmp` (files there can't be attached). Don't read `index.html` into the chat (it is over 1 MB).
 4. Publish `index.html` and every picture in the folder `wp` (61 files, keep their paths, like `wp/rome.jpg` and `wp/t/rome.jpg`) to the **same** artifact in one go, with the title **Cortex**. Without the pictures the wallpapers stay dark, everything else works. Change nothing else. Its Supabase permission stays as it is.
 5. Have them close and reopen it. If it shows **Demo data**: **Set up**, step 4, **Find my projects**, **cortex**.
 
