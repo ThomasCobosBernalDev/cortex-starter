@@ -64,6 +64,13 @@ No. Your projects read the rules and the latest state from your Cortex at the st
 
 ## What changed
 
+### 2027-01-02-13
+- **A new look for the Overview.** Bolder letters, a moving character for each AI (one switch turns them off), the jobs that run now in one list, and a red number on each project that waits on you. Tap a job in **Working now** and it opens in place. It fits any number of computers and AIs.
+- **Edit.** Press **Edit** at the top of the Overview. Tap a card for other looks, drag it to move it, drag its corner to resize it, remove it or add another one. There are over 20 looks, all with your own numbers. The phone keeps its own list. **Start over** brings the standard one back.
+- **The Jobs page follows your glass setting,** from solid to liquid.
+- Like the old look better? Palette button, **New look**, off.
+- (the dashboard is enough. In the web version, also paste the whole `setup.sql` once, so the Overview knows which AI is your main one. Nothing for the computer.)
+
 ### 2027-01-02-12
 - **Watch the AIs think in the group chat.** Every AI you ask opens its own window, and you see live what it looks up and writes. When all answers are in, they talk it over by themselves: what is wrong, what is missing, whose answer is better. Then your main AI writes **one final answer**, right below the whole discussion. For a quick answer, switch **Talk it over** off. Talking it over uses about 2 to 3 times as much as a quick answer, so that switch and fewer AIs save the most.
 - **Follow-up questions remember more.** In the same chat, the AIs get your last 5 questions with their answers, in short. **New chat** starts fresh.

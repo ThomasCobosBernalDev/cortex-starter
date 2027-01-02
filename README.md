@@ -154,6 +154,12 @@ Open a project and its map shows every step, where it branches, what is running 
 |---|---|
 | ![Cooking channel map](docs/map-video.jpg) | ![Podcast map](docs/map-podcast.jpg) |
 
+### Make it yours
+
+Press **Edit** on the Overview. Tap a card for other looks, drag it where you want it, resize it, or add another one.
+
+![Edit the Overview](docs/edit.jpg)
+
 ### Every project and every AI in one place
 
 | | |

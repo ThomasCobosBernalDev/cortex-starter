@@ -3144,7 +3144,7 @@ begin
   return mc.ai_short(v_new) || ' is your main AI now. ai-team.md was changed by hand, so it was left as it is' || case when v_new = v_old then '.' else ': change the manager''s name in it from ' || mc.ai_short(v_old) || ' to ' || mc.ai_short(v_new) || '.' end || v_note;
 end $$;
 -- Which version of the kit this is (UPDATE.md reads it), and the oldest computer programs that work with it.
-insert into mc.config (k, v) values ('kit_version', '2027-01-02-12'), ('programs_version', '2027-01-02-12') on conflict (k) do update set v = excluded.v;
+insert into mc.config (k, v) values ('kit_version', '2027-01-02-13'), ('programs_version', '2027-01-02-12') on conflict (k) do update set v = excluded.v;
 -- The team rules: written once. In an older Cortex only the sentences that changed are replaced, everything you changed yourself stays.
 do $seed$ declare v text; o text; r text[]; m text := mc.ai_short(mc.main_ai()); n text := $t$## Take the initiative
 No AI with room left should sit idle while a project can still get better, and the owner should never have to say "use the other AIs".
@@ -3255,7 +3255,7 @@ do $$ declare f record; begin
   for f in select p.oid::regprocedure sig, p.proname nm from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'mc' loop
     -- only what the dashboard's own screens and buttons use; a new function stays closed until it is added here
-    execute format(case when f.nm in ('ai_all_view','ai_year','ai_key_create','ai_key_set','ai_keys_view','ai_status_json','ai_tokens_view','alltime_summary','api_cost_put','artifact_list','board_list','brain_ask','brain_extra','brain_galaxy','brain_galaxy_all','brain_new','brain_upkeep','chat_ask','chat_delete','chat_discuss','chat_get','chat_pic_get','chat_pic_put','chat_start','cortex_view_light','hide','live','page_ok','rename','save_link','saved_set','snapshot','snooze','task_put','usage_history','usage_period','usage_weeks','vault_search','week_start') then 'grant execute on function %s to cortex_page' else 'revoke all on function %s from cortex_page' end, f.sig);
+    execute format(case when f.nm in ('ai_all_view','ai_year','ai_key_create','ai_key_set','ai_keys_view','ai_status_json','ai_tokens_view','alltime_summary','api_cost_put','artifact_list','board_list','brain_ask','brain_extra','brain_galaxy','brain_galaxy_all','brain_new','brain_upkeep','chat_ask','chat_delete','chat_discuss','chat_get','chat_pic_get','chat_pic_put','chat_start','cortex_view_light','hide','live','main_ai','page_ok','rename','save_link','saved_set','snapshot','snooze','task_put','usage_history','usage_period','usage_weeks','vault_search','week_start') then 'grant execute on function %s to cortex_page' else 'revoke all on function %s from cortex_page' end, f.sig);
   end loop;
 end $$;
 drop policy if exists cortex_page_read on mc.vault;
