@@ -2002,12 +2002,12 @@ begin
   if exists (select 1 from mc.chat_pics p where p.chat = c.id) then t := t || E'\nLook at the pictures that belong to the question first. They are in this order:\n{{PICTURES}}\n'; end if;
   select * into l from mc.chats x where c.thread is not null and coalesce(x.thread, x.id) = c.thread and x.id < c.id order by x.id desc limit 1;
   if l.id is not null then
-    t := t || E'\nThe message before this one, so you can follow along:\nPerson: ' || left(l.q, 600) || coalesce((select E'\n' || string_agg(x.ai || ': ' || left(x.text, 400), E'\n' order by x.id) from mc.chat_says x where x.chat = l.id and x.state = 'done' and x.round = 1), '') || E'\n';
+    t := t || E'\nThe message before this one, so you can follow along:\nPerson: ' || left(l.q, 600) || coalesce((select E'\n' || string_agg(mc.ai_short(x.ai) || ': ' || left(x.text, 400), E'\n' order by x.id) from mc.chat_says x where x.chat = l.id and x.state = 'done' and x.round = 1), '') || E'\n';
   end if;
   t := t || E'\nThe question: ' || c.q;
   if s.round = 2 then
     t := t || E'\n\nYou said: ' || coalesce((select left(x.text, 700) from mc.chat_says x where x.chat = c.id and x.ai = s.ai and x.round = 1), '') || E'\nThe others said:\n'
-      || coalesce((select string_agg(x.ai || ': ' || left(x.text, 700), E'\n' order by x.id) from mc.chat_says x where x.chat = c.id and x.ai <> s.ai and x.round = 1 and x.state = 'done'), '')
+      || coalesce((select string_agg(mc.ai_short(x.ai) || ': ' || left(x.text, 700), E'\n' order by x.id) from mc.chat_says x where x.chat = c.id and x.ai <> s.ai and x.round = 1 and x.state = 'done'), '')
       || E'\n\nNow react once: say who you agree or disagree with, by name, and whether you change your mind.';
   end if;
   return t;
