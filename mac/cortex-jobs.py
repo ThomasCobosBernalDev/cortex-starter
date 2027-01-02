@@ -89,7 +89,7 @@ def program(ai):
     """Where each AI's own program lives: its own install, or inside the company's Mac app."""
     name = {'chatgpt': 'codex', 'claude': 'claude', 'gemini': 'agy', 'grok': 'grok', 'deepseek': 'opencode'}[ai]
     own = {'chatgpt': ['/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex', '/Applications/ChatGPT.app/Contents/Resources/codex'],
-           'claude': [HOME + '/Library/Application Support/Claude/claude-code/*/claude.app/Contents/MacOS/claude'],
+           'claude': [HOME + '/Library/Application Support/Claude/claude-code/' + x + '/claude.app/Contents/MacOS/claude' for x in ('*', '*/*')],
            'gemini': ['/Applications/Gemini.app/Contents/Helpers/agy', '/Applications/Antigravity.app/Contents/Helpers/agy'],
            'grok': [HOME + '/.grok/bin/grok'], 'deepseek': [HOME + '/.opencode/bin/opencode']}[ai]
     if ai == 'deepseek':
